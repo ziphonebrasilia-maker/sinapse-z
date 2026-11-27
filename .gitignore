@@ -1,0 +1,12 @@
+# Nada de estado de execução, cache ou dado local entra no repositório.
+__pycache__/
+*.pyc
+.lab-state/
+*.log
+.DS_Store
+.venv/
+venv/
+# Garantia extra: nenhum mapa de pseudônimo ou lista de nomes reais (não existem
+# aqui, mas o ignore é um lembrete de que NUNCA devem entrar).
+*map*.json
+name-*.txt
