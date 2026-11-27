@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sinapse Z — demo</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo">◆</span>
+      <div>
+        <h1>Sinapse Z</h1>
+        <p class="tagline">Penso, guardo, depois existo.</p>
+      </div>
+    </div>
+    <span class="badge">dados fictícios · 100% local · sem IA no laço</span>
+  </header>
+
+  <main>
+    <p class="intro">
+      Segundo cérebro pessoal: captura uma conversa de trabalho, <b>sanitiza</b> o que é
+      sensível, deixa um humano <b>aprovar</b> o que vira conhecimento, e <b>devolve</b> essa
+      memória durante novas conversas — sem ruído. Abaixo, os quatro passos, ao vivo.
+    </p>
+
+    <!-- 1. Sanitização -->
+    <section class="card">
+      <h2><span class="n">1</span> Sanitização em camadas</h2>
+      <p class="sub">Infra → PII → <b>nome por homógrafo</b> → portão fail-closed. O destaque
+        mostra o que foi redigido. Repare no homógrafo: <i>a Vitória</i> (pessoa) redige;
+        <i>em Vitória</i> (cidade) e <i>uma vitória</i> (palavra) ficam.</p>
+      <textarea id="san-in" rows="4" spellcheck="false">A Vitória pediu a segunda via; o show foi em Vitória e no fim foi uma vitória. Cliente Tiago, CPF 123.456.789-00, fone (61) 99888-7777, servidor 192.168.0.14.</textarea>
+      <div class="row">
+        <button id="san-go" class="primary">Sanitizar</button>
+        <div id="san-counts" class="counts"></div>
+      </div>
+      <div id="san-out" class="out hidden"></div>
+    </section>
+
+    <!-- 2. Captura e revisão -->
+    <section class="card">
+      <h2><span class="n">2</span> Captura → revisão humana</h2>
+      <p class="sub">Escolha uma conversa fictícia e capture. O sistema marca candidatos de
+        forma determinística. <b>Só Decisão e Regra viram conhecimento</b>, e só com a sua
+        aprovação — ideia e pendência ficam de fora.</p>
+      <div class="row">
+        <select id="cap-sel"></select>
+        <button id="cap-go" class="primary">Capturar</button>
+        <div id="cap-sanit" class="counts"></div>
+      </div>
+      <div id="cap-items" class="items"></div>
+    </section>
+
+    <!-- 3. Recall ativo -->
+    <section class="card">
+      <h2><span class="n">3</span> Recall ativo (memória por mensagem)</h2>
+      <p class="sub">Digite como se estivesse conversando. Tema de domínio traz a memória certa
+        (só metadados); conversa genérica cai em <b>silêncio</b>. O separador é a lista de
+        stopwords + uma rede por frequência.</p>
+      <div class="row">
+        <input id="rc-in" type="text" placeholder="ex.: como a gente distribui os leads?">
+        <button id="rc-go" class="primary">Enviar</button>
+      </div>
+      <div class="chips" id="rc-ex"></div>
+      <div id="rc-out" class="out hidden"></div>
+    </section>
+
+    <!-- 4. Cofre -->
+    <section class="card">
+      <h2><span class="n">4</span> Cofre de conhecimento</h2>
+      <p class="sub">Notas curadas, com <b>estado</b> e <b>fonte</b>. Semente + o que você acabou
+        de aprovar acima.</p>
+      <div class="row"><button id="vault-go">Atualizar cofre</button></div>
+      <div id="vault-list" class="vault"></div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Demonstração do Hack Brasil. Dados fictícios (TecnoFácil). Nenhum dado pessoal real.
+      Aprovação local sem autenticação. Busca léxica, sem modelo de linguagem no laço.</p>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>
