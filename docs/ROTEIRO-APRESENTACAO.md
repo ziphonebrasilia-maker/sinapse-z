@@ -50,6 +50,9 @@ Clique **▶ Rodar conversa de exemplo** e deixe correr — **não toque em nada
 - Aponte a alternância: *"Bom dia, tudo certo?"* → **🤫 silêncio**; *"distribuição dos
   leads…"* → **🧠 injetado automaticamente** (só metadados). "Ele aparece **só** quando há
   tema real, e me diz *que existe* memória — não despeja o conteúdo."
+- **Mostre as etiquetas embaixo de cada mensagem:** `TEMA` (em destaque, mantido) × `CONVERSA`
+  (riscado, descartado). "Dá pra ver ele **separando palavra por palavra**: *tudo, certo,
+  próximo, passo* viram conversa e caem; *distribui, lead, atendente* são tema e ficam."
 - "O mais difícil é **calar**: conversa genérica não vira ruído. O separador é a lista de
   palavras de conversa — descobrimos que frequência sozinha não resolve."
 - Opcional: digite uma mensagem no campo e tecle Enter — o recall dispara sozinho nela também.

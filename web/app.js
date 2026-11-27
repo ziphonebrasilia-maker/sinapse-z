@@ -130,11 +130,26 @@ function addSil(motivo) {
   rcLog.append(el("div", "sil", `🤫 silêncio — ${esc(m)} · nada injetado`));
   scrollLog();
 }
+// mostra a DECISÃO do separador: o que virou tema (mantido) × conversa (descartado)
+function chips(arr, cls) {
+  return (arr && arr.length) ? arr.map(t => `<span class="tg ${cls}">${esc(t)}</span>`).join(" ")
+                             : `<span class="tg none">—</span>`;
+}
+function addSep(res) {
+  let comuns = "";
+  if (res.comuns && res.comuns.length)
+    comuns = `<div class="sline"><span class="slbl">comuns↓df</span> ${chips(res.comuns, "comum")}</div>`;
+  rcLog.append(el("div", "sep",
+    `<div class="sline"><span class="slbl">tema</span> ${chips(res.tema, "tema")}</div>` +
+    `<div class="sline"><span class="slbl">conversa</span> ${chips(res.conversa, "conv")}</div>` + comuns));
+  scrollLog();
+}
 async function onMessage(msg) {
   if (!msg.trim()) return;
   addUser(msg);
   try {
     const res = await api("/api/recall", {prompt: msg});   // dispara sozinho a cada mensagem
+    addSep(res);                                           // expõe o separador tema × conversa
     if (res.hits && res.hits.length) addMem(res.hits); else addSil(res.motivo);
   } catch (e) { addSil(e.message); }
 }

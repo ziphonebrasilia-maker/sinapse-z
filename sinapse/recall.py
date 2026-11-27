@@ -57,7 +57,10 @@ _STOP_SRC = (
     "melhor pior maior menor novo nova geral trabalho trabalhar outro outra outros outras "
     "nessa nesse dessa desse disso num numa cada todo toda todos todas algum alguma "
     "entre sem sobre até ate contra desde após apos sob entendi entende quero fazer "
-    "tudo nada algo alguem alguém ninguem ninguém todo mundo isso tudo certo errado"
+    "tudo nada algo alguem alguém ninguem ninguém todo mundo isso tudo certo errado "
+    "resolver resolve resolvi resolvo resolvendo lembrar lembra lembro lembre lembrei "
+    "garantir garante garanto mudar muda mudei mude mudar trocar troca envolver envolve "
+    "conseguir consegue precisamos resolvermos tentar tenta tento ajudar ajuda"
 )
 
 
@@ -109,15 +112,37 @@ def index(notes, cfg=None):
     return enriched, df, len(notes)
 
 
+def separar(ps, cfg=None):
+    """Separa as palavras da mensagem em CONVERSA (stopword → descartada) e
+    TEMA (substantivo de domínio → mantido, com stem). Esta é a decisão central
+    do recall, exposta para a demonstração."""
+    cfg = cfg or DEFAULT_CFG
+    stop = _STOP | {deacc(x) for x in cfg.get("stop_extra", [])}
+    conversa, tema = [], []
+    for w in re.findall(r"[a-zà-ÿ0-9]{4,}", deacc(ps)):
+        if w in stop:
+            if w not in conversa:
+                conversa.append(w)
+        else:
+            s = _stem(w)
+            if s not in tema:
+                tema.append(s)
+    tema.sort(key=lambda w: -len(w))
+    return conversa, tema[:cfg.get("max_termos", 8)]
+
+
 def consultar(prompt, notes, cfg=None):
-    """Recall por mensagem. Devolve {'hits': [...]} ou {'hits': []} (silêncio)."""
+    """Recall por mensagem. Devolve {'hits':[...], 'tema':[...], 'conversa':[...],
+    'comuns':[...], 'motivo':...}. 'tema'/'conversa' expõem o separador; 'comuns'
+    são termos de tema derrubados pela rede de frequência (df)."""
     cfg = {**DEFAULT_CFG, **(cfg or {})}
     ps = (prompt or "").strip()
+    conversa, ts = separar(ps, cfg)
+    base = {"conversa": conversa, "tema": ts, "comuns": []}
     if len(ps) < cfg["min_len_prompt"]:
-        return {"hits": [], "motivo": "curto"}
-    ts = termos(ps, cfg)
+        return {"hits": [], "motivo": "curto", **base}
     if len(ts) < cfg["min_termos"]:
-        return {"hits": [], "motivo": "sem-termos-de-conteudo"}
+        return {"hits": [], "motivo": "sem-termos-de-conteudo", **base}
 
     enriched, df, N = index(notes, cfg)
     # backstop de frequência: descarta termo comum demais entre as notas
@@ -126,8 +151,10 @@ def consultar(prompt, notes, cfg=None):
         sobrev = [t for t in ts if df.get(t, 0) <= frac * N]
     else:
         sobrev = ts
+    comuns = [t for t in ts if t not in sobrev]
+    base = {"conversa": conversa, "tema": sobrev, "comuns": comuns}
     if len(sobrev) < cfg["min_termos"]:
-        return {"hits": [], "motivo": "so-termos-genericos"}
+        return {"hits": [], "motivo": "so-termos-genericos", **base}
     sobrev_set = set(sobrev)
 
     fortes = []
@@ -140,7 +167,7 @@ def consultar(prompt, notes, cfg=None):
                                    "fonte": n.get("fonte", "?"), "termos": espec}))
     fortes.sort(key=lambda x: -x[0])
     hits = [h for _, h in fortes[:cfg["teto"]]]
-    return {"hits": hits, "termos_busca": sobrev, "motivo": "ok" if hits else "sem-nota-forte"}
+    return {"hits": hits, "motivo": "ok" if hits else "sem-nota-forte", **base}
 
 
 def bloco(resultado):

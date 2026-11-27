@@ -88,6 +88,14 @@ button.primary:hover{filter:brightness(1.07)}
 .mem ul{margin:0;padding-left:17px}.mem li{font-size:13px;margin:2px 0}
 .mem .flag{color:var(--warn)} .mem .meta{color:var(--muted)}
 .sil{align-self:flex-start;color:var(--silence);font-style:italic;font-size:12.5px;padding:2px 4px}
+.sep{align-self:flex-start;max-width:92%;background:#121216;border:1px dashed var(--line);border-radius:8px;padding:7px 10px;font-size:12px}
+.sep .sline{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;margin:2px 0}
+.sep .slbl{color:var(--muted);min-width:66px;font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+.tg{border-radius:5px;padding:1px 7px;font-size:12px}
+.tg.tema{background:var(--tag);color:var(--tag-ink);font-weight:600}
+.tg.conv{color:var(--silence);text-decoration:line-through}
+.tg.comum{color:var(--warn);border:1px solid var(--gold-dim)}
+.tg.none{color:var(--silence)}
 .vault{margin-top:14px;display:grid;gap:10px}
 .note{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px}
 .note .h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
