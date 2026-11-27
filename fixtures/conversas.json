@@ -1,0 +1,37 @@
+{
+  "conversas": [
+    {
+      "source_id": "demo-brainstorm-leads",
+      "title": "Brainstorm TecnoFácil — distribuição de leads",
+      "messages": [
+        {"role": "user", "text": "A Vitória, nossa atendente, reclamou: ela recebe lead demais enquanto o Tiago fica ocioso. Em Vitória a gente nem tem filial ainda, é tudo remoto."},
+        {"role": "assistant", "text": "Entendi. O rodízio fixo ignora quem já está cheio. Quer trocar o critério?"},
+        {"role": "user", "text": "Quero mudar o critério.\nDecisão: distribuir lead por menor fila aberta, não por rodízio fixo. Empate vai pro atendente ocioso há mais tempo."},
+        {"role": "user", "text": "Regra: a chave do lead é o telefone normalizado, por exemplo (61) 99888-7777, nunca o nome. Nome dá homônimo demais."},
+        {"role": "assistant", "text": "Fechado. Registro as duas como candidatas a conhecimento."},
+        {"role": "user", "text": "No fim do dia foi uma vitória: a Valéria elogiou o teste. O CPF dela é 123.456.789-00, mas isso não entra em lugar nenhum."}
+      ]
+    },
+    {
+      "source_id": "demo-atendimento-rosa",
+      "title": "Atendimento TecnoFácil — segunda via",
+      "messages": [
+        {"role": "user", "text": "A Rosa pediu a segunda via da nota. Recebi o PIX de R$ 250,00 e emiti o recibo Z-2026-00123. O e-mail dela é rosa@exemplo.com."},
+        {"role": "assistant", "text": "Anotado. Algo a virar regra do atendimento?"},
+        {"role": "user", "text": "Pendência: lead não aceito em 5 minutos volta pra fila e é reatribuído. Dois timeouts seguidos avisam o gerente."},
+        {"role": "user", "text": "Ideia: pontuar lead por origem do anúncio, pra priorizar os melhores. Ainda não é decisão."},
+        {"role": "user", "text": "Comprei uma rosa de brinde pra ela, custou pouco. Fora isso, fechou."}
+      ]
+    },
+    {
+      "source_id": "demo-privacidade-acervo",
+      "title": "Brainstorm TecnoFácil — privacidade do acervo",
+      "messages": [
+        {"role": "user", "text": "Preciso garantir que nada sensível entre no acervo. O servidor de teste em 192.168.0.14 tem log com CPF e caminho /Users/ana/privado/clientes.csv."},
+        {"role": "assistant", "text": "A captura sanitiza antes de guardar. Quer formalizar a regra?"},
+        {"role": "user", "text": "Decisão: redigir nome próprio por sinais antes do acervo, tratando homógrafo (pessoa versus cidade), com portão fail-closed que retém o que sobrar."},
+        {"role": "user", "text": "Regra: o mapa reverso de pseudônimo nunca é versionado nem sai da máquina."}
+      ]
+    }
+  ]
+}
