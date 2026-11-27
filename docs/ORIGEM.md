@@ -1,0 +1,41 @@
+# Origem e conformidade — Sinapse Z (demo)
+
+> Minha leitura do regulamento oficial do Hack Brasil (conferido em 27/11/2026) e como
+> esta demo se encaixa. A publicação e a submissão ao júri são passo do autor/organização,
+> após autorização — este repositório está **pronto para publicar**, não publicado por
+> conta própria.
+
+## Autoria
+
+- **Todo o código deste repositório é original e escrito durante o evento** (build de
+  27/11/2026), em **stdlib pura**. Não há histórico importado nem fork.
+- As duas funcionalidades centrais foram **construídas no período do evento**:
+  - **sanitização de nome por homógrafo** (camada de nome por sinais);
+  - **recall por mensagem com separador tema×conversa** (stopword list + df + piso de 2).
+- O sistema real do autor serviu apenas de **referência de lógica**; nenhum arquivo privado
+  foi copiado. A implementação aqui é **reescrita, fictícia e autossuficiente**.
+
+## Conformidade com o regulamento (itens que li)
+
+| Item | Regra | Como esta demo atende |
+|---|---|---|
+| 6.1 | Repositório **público e novo** (criado após 4/11, 21h), todos os commits a partir daí, sem histórico importado | Repo novo; commits do evento; sem import/fork |
+| 6.2 | Não copiar código **privado** anterior ao evento | Código reescrito do zero, fictício; nada copiado |
+| 6.6 | Licença que deixe o júri ler/rodar/testar | **MIT** |
+| 6.7 | Público até pelo menos 15/12 | Manter público após a submissão |
+| 6.9 | **Sem dado pessoal real** | Tudo fictício (TecnoFácil) |
+| 7.1 | Júri avalia o **último commit até 30/11 23h59** | Build pronto antes do prazo |
+| 8.4 | Congelar commits entre 30/11 e a final (12/12) | Não comitar após o prazo |
+
+## Passo que falta (do autor, após autorização)
+
+1. Criar o repositório **público** (depois de 4/11 21h) e subir este conteúdo com commits
+   do evento. **Não forjar datas nem reescrever histórico.**
+2. Confirmar público e acessível até ≥15/12; não comitar após 30/11 23h59.
+3. Submeter ao júri.
+
+## O que **nunca** entra aqui
+
+Cofre pessoal, capturas reais, mapas de pseudônimo, listas de nomes reais, credenciais,
+a instalação `~/.synapse-z` e os hooks reais. Nada disso existe neste repositório (ver
+`.gitignore`).

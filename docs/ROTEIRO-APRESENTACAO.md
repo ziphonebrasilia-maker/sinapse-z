@@ -1,0 +1,91 @@
+# Roteiro de apresentação — Sinapse Z (Hack Brasil)
+
+> Para o Z apresentar. ~5 a 7 minutos. Tudo roda local, dados fictícios.
+> Antes de começar: `python3 server.py` e abra `http://127.0.0.1:8770` no navegador.
+> Plano B, se o navegador falhar: `python3 demo.py` mostra o mesmo arco no terminal.
+
+---
+
+## O gancho (20s)
+
+> "Eu converso o dia inteiro com assistentes de IA sobre o meu negócio. Toda decisão
+> boa se perde no fim da conversa. O **Sinapse Z** é um segundo cérebro: ele **guarda**
+> o que importa, **sem vazar** dado de ninguém, e me **lembra** disso na próxima conversa.
+> Lema: *penso, guardo, depois existo*. Tudo que vocês vão ver é local e com dado fictício."
+
+---
+
+## Passo 1 — Sanitização (o diferencial de privacidade) (90s)
+
+Mostre a caixa já preenchida e clique **Sanitizar**.
+
+- Texto: *"A Vitória pediu a segunda via; o show foi em Vitória e no fim foi uma vitória.
+  Cliente Tiago, CPF…, fone…, servidor 192.168.0.14."*
+- **O que falar:** "Repare no nome **Vitória**. Ele aparece três vezes: a **pessoa**, a
+  **cidade** e a **palavra** 'vitória'. Um filtro burro redige as três ou nenhuma. O meu
+  decide por **sinais de contexto**: *a Vitória pediu* é pessoa → redige; *em Vitória* é
+  lugar → preserva; *uma vitória* é substantivo → preserva."
+- Aponte os contadores: **infra / PII / nomes / portão**. "CPF, telefone, IP e caminho
+  saem; o que o portão não garantir limpo é **retido** em vez de entrar."
+- **Frase de efeito:** "Privacidade não é apagar tudo — é entender o que é pessoa."
+
+## Passo 2 — Captura e revisão humana (60s)
+
+Escolha **"Brainstorm TecnoFácil — distribuição de leads"** e clique **Capturar**.
+
+- "O sistema leu a conversa e marcou candidatos sozinho: uma **Decisão** e uma **Regra**.
+  Mas **nada vira conhecimento automático**." Aponte: ideia e pendência **não** têm botão
+  de aprovar.
+- Clique **Aprovar** na Decisão. "Eu, humano, aprovei. Só agora virou memória." (a nota
+  fica verde e cai no **Cofre**, passo 4).
+- **Frase de efeito:** "A IA sugere; quem decide o que é verdade sou eu."
+
+## Passo 3 — Recall ativo (o diferencial de utilidade) (90s)
+
+Vá à caixa do passo 3. Use os botões de exemplo.
+
+- Clique **"como a gente distribui os leads?"** → aparece o bloco **🧠** com a nota certa,
+  **só metadados**. "Ele não despeja o conteúdo — ele me diz *que existe* memória sobre
+  isso e me deixa abrir se eu quiser. Custo zero, read-only."
+- Agora clique **"e aí, tudo certo? próximo passo de hoje?"** → **🤫 silêncio**. "Isso é o
+  mais difícil: **não falar**. Conversa genérica não vira ruído. O que separa 'tema' de
+  'conversa' é uma lista de palavras de conversa — a gente descobriu que frequência
+  sozinha não resolve."
+- **Frase de efeito:** "Memória que fala o tempo todo é spam. A minha sabe calar a boca."
+
+## Passo 4 — Cofre (20s)
+
+Clique **Atualizar cofre**. "Aqui está o conhecimento, com **estado** (consolidado ou
+candidato) e **fonte**. Inclui a decisão que acabei de aprovar na frente de vocês."
+
+---
+
+## Fechamento (20s)
+
+> "Resumo: **guardar sem vazar**, **só com a minha aprovação**, e **lembrar sem virar
+> ruído**. É stdlib pura, local, e cada peça tem teste. O mesmo motor roda no meu dia a dia
+> real; aqui está a versão fictícia, aberta, pra vocês rodarem."
+
+---
+
+## Perguntas prováveis do júri (e respostas curtas)
+
+- **"Usa IA/LLM?"** — "Não no laço da demo. A sanitização e o recall são determinísticos
+  (regra + léxico), auditáveis e sem custo. O LLM é o interlocutor da conversa, fora daqui."
+- **"E se escapar um nome?"** — "O portão é **fail-closed**: na dúvida, retém para revisão,
+  não deixa passar. E o mapa reverso nunca é gravado."
+- **"Dá pra enganar o homógrafo?"** — "Dá, é heurística — por isso o portão retém o
+  ambíguo conhecido e o humano é o backstop final. A demo mostra os três casos de Vitória."
+- **"Por que silêncio importa?"** — "Porque uma memória que responde a tudo ninguém usa.
+  O valor está em aparecer **só** quando há tema real."
+- **"É dado real?"** — "Zero. Empresa fictícia (TecnoFácil), nomes e documentos inventados."
+
+---
+
+## Checklist antes de subir ao palco
+
+- [ ] `python3 -m unittest discover -s tests -v` → 12 OK.
+- [ ] `python3 server.py` sobe e abre em `127.0.0.1:8770`.
+- [ ] Testei os 4 passos no navegador.
+- [ ] `python3 demo.py` funciona (plano B).
+- [ ] Repositório público, dados fictícios, licença MIT (ver `docs/ORIGEM.md`).
