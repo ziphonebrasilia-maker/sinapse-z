@@ -12,6 +12,10 @@
 ## O que a demo NÃO é / não faz
 
 - Não usa modelo de linguagem no laço (só regra + léxico determinístico).
+- O recall **para na recuperação**: devolve metadados e referências do cofre. **Não há LLM
+  conectado** recebendo esse contexto nem gerando resposta nova nesta demo. O autoplay do
+  painel 3 é uma **sequência fictícia** de demonstração, não prova de hook instalado nas
+  ferramentas reais.
 - Não abre conexão externa, não instala hook, não grava fora da própria pasta.
 - Não contém nenhum dado pessoal real, nenhuma credencial, nenhum mapa de pseudônimo real.
 - Não é o sistema de produção do autor — é a versão aberta e fictícia do mesmo motor.

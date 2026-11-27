@@ -57,6 +57,18 @@ def _suggestions(messages):
     return found
 
 
+def _motivo_bloqueio(bloqueios):
+    """Mensagem de bloqueio segura: só categoria e local, nunca conteúdo ou mapa."""
+    cats = set()
+    for _onde, info in bloqueios:
+        cats.update(info.get("residuos") or [])
+        if info.get("holds"):
+            cats.add("nome-ambiguo")
+    onde = ", ".join(sorted({o for o, _ in bloqueios}))
+    motivo = ", ".join(sorted(cats)) or "resíduo"
+    return f"Retido pelo portão de privacidade (fail-closed) em: {onde} · motivo: {motivo}."
+
+
 class Store:
     def __init__(self):
         self.lock = threading.RLock()
@@ -73,7 +85,8 @@ class Store:
         if not isinstance(raw, list) or not raw or len(raw) > 500:
             raise ValueError("Informe de 1 a 500 mensagens.")
         messages, sanit = [], {"infra": 0, "pii": 0, "nomes": 0}
-        for msg in raw:
+        bloqueios = []
+        for idx, msg in enumerate(raw, 1):
             if (not isinstance(msg, dict) or msg.get("role") not in ("user", "assistant")
                     or not isinstance(msg.get("text"), str)):
                 raise ValueError("Cada mensagem exige role user/assistant e text.")
@@ -82,8 +95,17 @@ class Store:
             clean, info = scrub(msg["text"])
             for k in sanit:
                 sanit[k] += info[k]
+            if info["held"]:
+                bloqueios.append(("mensagem", info))
             messages.append({"role": msg["role"], "text": clean})
-        title, _ = scrub(str(payload.get("title", "Conversa sem título"))[:180])
+        title, tinfo = scrub(str(payload.get("title", "Conversa sem título"))[:180])
+        if tinfo["held"]:
+            bloqueios.append(("título", tinfo))
+        # PORTÃO FAIL-CLOSED: qualquer trecho retido aborta a captura ANTES de tocar o
+        # estado — nada de fonte, versão, item ou evento parcial. A mensagem de erro só
+        # cita categoria e local; nunca o conteúdo nem o mapa reverso.
+        if bloqueios:
+            raise ValueError(_motivo_bloqueio(bloqueios) + " Nada foi capturado.")
         public = {"title": title, "messages": messages}
         vhash = _digest(repr(public))
         sid = "fonte-" + _digest(source_id)[:12]
@@ -107,7 +129,10 @@ class Store:
     def review(self, sid, version, item_id, text, actor="Revisor local (sem autenticação)"):
         if not isinstance(text, str) or not text.strip() or len(text) > 2000:
             raise ValueError("Informe uma nota entre 1 e 2000 caracteres.")
-        approved, _ = scrub(text.strip())
+        approved, ainfo = scrub(text.strip())
+        # PORTÃO: texto de aprovação retido não vira conhecimento; estado preservado.
+        if ainfo["held"]:
+            raise ValueError(_motivo_bloqueio([("texto de aprovação", ainfo)]) + " Nada foi aprovado.")
         with self.lock:
             data = copy.deepcopy(self.data)
             source = data["sources"].get(sid)

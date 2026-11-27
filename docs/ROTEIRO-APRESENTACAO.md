@@ -48,8 +48,12 @@ Clique **▶ Rodar conversa de exemplo** e deixe correr — **não toque em nada
   cofre **sozinho** — no sistema real é o gancho `UserPromptSubmit`, que roda em toda
   mensagem."
 - Aponte a alternância: *"Bom dia, tudo certo?"* → **🤫 silêncio**; *"distribuição dos
-  leads…"* → **🧠 injetado automaticamente** (só metadados). "Ele aparece **só** quando há
-  tema real, e me diz *que existe* memória — não despeja o conteúdo."
+  leads…"* → **🧠 metadados recuperados automaticamente** (referências do cofre). "Ele
+  aparece **só** quando há tema real, e me diz *que existe* memória — não despeja o conteúdo."
+- **Seja preciso (importante):** "Cada mensagem que eu envio aqui aciona a consulta, e o
+  retorno são **metadados e referências**. **Não há um modelo de linguagem conectado**
+  recebendo isso nem gerando resposta nesta demo — ela mostra a **recuperação**. O autoplay
+  é uma **sequência fictícia** de demonstração, não prova de hook rodando nas ferramentas reais."
 - **Mostre as etiquetas embaixo de cada mensagem:** `TEMA` (em destaque, mantido) × `CONVERSA`
   (riscado, descartado). "Dá pra ver ele **separando palavra por palavra**: *tudo, certo,
   próximo, passo* viram conversa e caem; *distribui, lead, atendente* são tema e ficam."
@@ -84,6 +88,9 @@ candidato) e **fonte**. Inclui a decisão que acabei de aprovar na frente de voc
 - **"Por que silêncio importa?"** — "Porque uma memória que responde a tudo ninguém usa.
   O valor está em aparecer **só** quando há tema real."
 - **"É dado real?"** — "Zero. Empresa fictícia (TecnoFácil), nomes e documentos inventados."
+- **"Isso vai pro modelo?"** — "Nesta demo, não. Ela para na **recuperação dos metadados**;
+  não há LLM conectado gerando resposta. No sistema real é o hook que entrega esse contexto
+  ao assistente — aqui a gente mostra só a parte da memória."
 
 ---
 

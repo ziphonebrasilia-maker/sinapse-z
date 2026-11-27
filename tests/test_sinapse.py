@@ -97,5 +97,102 @@ class TestRecall(unittest.TestCase):
         self.assertTrue(any(h["classe"] == "CANDIDATO" for h in r["hits"]))
 
 
+# Gatilhos determinísticos de bloqueio (sem afrouxar o detector):
+NUM = "A conta é 123456789012 por favor."       # gate_ok=False (número longo cru)
+AMB = "Falamos sobre o Natal passado."          # held via holds (homógrafo ambíguo)
+
+
+class TestPrivacyEnforcement(unittest.TestCase):
+    """O portão tem de VALER no fluxo, não só no detector."""
+
+    def test_gatilhos_detectados(self):
+        self.assertFalse(S.scrub(NUM)[1]["gate_ok"])          # gate_ok=False
+        self.assertTrue(S.scrub(AMB)[1]["holds"])             # held via nome ambíguo
+        self.assertTrue(S.scrub(NUM)[1]["held"] and S.scrub(AMB)[1]["held"])
+
+    def test_held_bloqueia_mensagem_e_nao_grava_parcial(self):
+        st = Store()
+        st.capture({"source_id": "ok", "title": "ok", "messages": [{"role": "user", "text": "Decisão: menor fila."}]})
+        n = len(st.snapshot()["sources"])
+        bad = {"source_id": "b", "title": "t", "messages": [
+            {"role": "user", "text": "Decisão: priorizar lead quente."},  # anterior, válida
+            {"role": "user", "text": NUM}]}                               # última, retida
+        with self.assertRaises(ValueError):
+            st.capture(bad)
+        # nada da conversa bloqueada entrou — nem a mensagem anterior
+        self.assertEqual(len(st.snapshot()["sources"]), n)
+
+    def test_held_bloqueia_titulo(self):
+        st = Store()
+        with self.assertRaises(ValueError):
+            st.capture({"source_id": "c", "title": AMB, "messages": [{"role": "user", "text": "Decisão: X."}]})
+        self.assertEqual(st.snapshot()["sources"], {})
+
+    def test_held_bloqueia_aprovacao_preserva_estado(self):
+        st = Store()
+        r = st.capture({"source_id": "d", "title": "ok", "messages": [{"role": "user", "text": "Decisão: menor fila."}]})
+        dec = next(i for i in r["items"] if i["kind"] == "decisao")
+        with self.assertRaises(ValueError):
+            st.review(r["source_id"], r["version"], dec["id"], "aprovar " + AMB)
+        item = st.snapshot()["sources"][r["source_id"]]["versions"][-1]["items"][0]
+        self.assertEqual(item["status"], "pendente")          # candidato intacto
+        self.assertEqual(len(st.notes()), 0)                  # conhecimento intacto
+
+    def test_gate_false_tambem_bloqueia_aprovacao(self):
+        st = Store()
+        r = st.capture({"source_id": "e", "title": "ok", "messages": [{"role": "user", "text": "Regra: Y."}]})
+        reg = next(i for i in r["items"] if i["kind"] == "regra")
+        with self.assertRaises(ValueError):
+            st.review(r["source_id"], r["version"], reg["id"], "número " + NUM)
+        self.assertEqual(len(st.notes()), 0)
+
+    def test_erro_nao_expoe_conteudo_nem_mapa(self):
+        st = Store()
+        try:
+            st.capture({"source_id": "f", "title": "t", "messages": [{"role": "user", "text": NUM}]})
+            self.fail("deveria bloquear")
+        except ValueError as e:
+            self.assertNotIn("123456789012", str(e))          # valor sensível não vaza
+            self.assertNotIn("[PESSOA", str(e))               # mapa reverso não vaza
+            self.assertIn("fail-closed", str(e))
+
+    def test_conteudo_permitido_continua_funcionando(self):
+        st = Store()
+        r = st.capture({"source_id": "g", "title": "ok", "messages": [{"role": "user", "text": "Decisão: menor fila."}]})
+        dec = next(i for i in r["items"] if i["kind"] == "decisao")
+        self.assertTrue(st.review(r["source_id"], r["version"], dec["id"], "usar menor fila")["approved"])
+        self.assertEqual(len(st.notes()), 1)
+
+
+class TestNomesEHelabels(unittest.TestCase):
+    def test_cinco_casos_nome_cidade_substantivo(self):
+        # os três primeiros: redigidos (ou retidos); os dois últimos preservam cidade/palavra
+        for t in ["A Vitória pediu revisão.", "Vitória pediu revisão.", "Falei com Vitória sobre o pedido."]:
+            out, info = S.scrub(t)
+            self.assertTrue(info["nomes"] >= 1 or info["held"], t)
+            if info["nomes"]:
+                self.assertNotIn("Vitória", out)
+        cidade, _ = S.scrub("A reunião aconteceu em Vitória.")
+        self.assertIn("Vitória", cidade)                      # cidade preservada
+        palavra, info2 = S.scrub("Foi uma vitória importante.")
+        self.assertIn("vitória", palavra)                     # substantivo preservado
+        self.assertEqual(info2["nomes"], 0)
+
+    def test_inicio_de_frase_nao_anula_sinal_forte(self):
+        out, info = S.scrub("Vitória pediu revisão.")          # sem artigo, começo de frase
+        self.assertEqual(info["nomes"], 1)
+        self.assertNotIn("Vitória", out)
+
+    def test_rotulos_nao_afirmam_llm_ou_hook_real(self):
+        base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(base, "web/app.js"), encoding="utf-8") as fh:
+            appjs = fh.read()
+        with open(os.path.join(base, "web/index.html"), encoding="utf-8") as fh:
+            idx = fh.read()
+        self.assertNotIn("injetado automaticamente", appjs)
+        self.assertIn("metadados recuperados", appjs)
+        self.assertIn("Nenhum LLM", idx)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

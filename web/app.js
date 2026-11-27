@@ -121,7 +121,7 @@ function addMem(hits) {
     const flag = h.classe === "CANDIDATO" ? ` <span class="flag">⚠ pendente</span>` : "";
     return `<li>[${h.classe}]${flag} <b>${esc(h.titulo)}</b> <span class="meta">(${esc(h.data)})</span> — ${esc(h.termos.join(", "))}</li>`;
   }).join("");
-  rcLog.append(el("div", "mem", `<div class="memh">🧠 injetado automaticamente — memória do cofre (só metadados)</div><ul>${lis}</ul>`));
+  rcLog.append(el("div", "mem", `<div class="memh">🧠 metadados recuperados automaticamente nesta demo (referências do cofre — nenhum LLM recebe isto)</div><ul>${lis}</ul>`));
   scrollLog();
 }
 function addSil(motivo) {

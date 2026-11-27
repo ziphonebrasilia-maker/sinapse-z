@@ -4,7 +4,7 @@
       "source_id": "demo-brainstorm-leads",
       "title": "Brainstorm TecnoFácil — distribuição de leads",
       "messages": [
-        {"role": "user", "text": "A Vitória, nossa atendente, reclamou: ela recebe lead demais enquanto o Tiago fica ocioso. Em Vitória a gente nem tem filial ainda, é tudo remoto."},
+        {"role": "user", "text": "A atendente Vitória reclamou que recebe lead demais enquanto o Tiago fica ocioso. Em Vitória a gente nem tem filial ainda, é tudo remoto."},
         {"role": "assistant", "text": "Entendi. O rodízio fixo ignora quem já está cheio. Quer trocar o critério?"},
         {"role": "user", "text": "Quero mudar o critério.\nDecisão: distribuir lead por menor fila aberta, não por rodízio fixo. Empate vai pro atendente ocioso há mais tempo."},
         {"role": "user", "text": "Regra: a chave do lead é o telefone normalizado, por exemplo (61) 99888-7777, nunca o nome. Nome dá homônimo demais."},

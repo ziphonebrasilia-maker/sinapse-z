@@ -34,6 +34,8 @@ _DENY = "juscelino".split()                          # pessoa conhecida da base
 
 # Sinais em volta do token:
 _PLACE_PREP = {"em", "para", "ate", "no", "na", "de", "desde", "rumo"}   # lugar
+_PERSON_PREP = {"com"}        # "com Vitória" -> companhia -> sinal FORTE de pessoa
+_ARTICLE = {"a", "o"}         # "a Vitória" -> pessoa POSSÍVEL, mas ambíguo -> reter
 _ROLES = {"sr", "sra", "dr", "dra", "cliente", "clienta", "atendente", "vendedor",
           "vendedora", "funcionaria", "funcionario", "gerente", "socio", "socia",
           "dona", "dono", "colega", "chefe", "amiga", "amigo", "parceiro", "parceira"}
@@ -103,8 +105,9 @@ def _redact_names(text, mp, counts):
         prev = deacc(toks[i - 1].group(0)) if i > 0 else ""
         nxt = deacc(toks[i + 1].group(0)) if i + 1 < len(toks) else ""
         si = _sentence_initial(text, m.start())
-        strong = (prev in _ROLES) or (nxt in _SPEECH)   # sinal FORTE de pessoa
+        strong = (prev in _ROLES) or (nxt in _SPEECH) or (prev in _PERSON_PREP)  # sinal FORTE de pessoa
         place = (prev in _PLACE_PREP)                    # sinal de lugar (cidade)
+        weak = (prev in _ARTICLE)                        # artigo -> pessoa possível, ambíguo
         is_homo = wl in _HOMO
 
         if wl in _DENY and not is_homo:
@@ -112,16 +115,16 @@ def _redact_names(text, mp, counts):
             continue
         if not _cap(w):
             continue                                     # minúscula nunca é nome próprio
-        if wl in _SAFE and not is_homo and not si:
-            decided.append((m.start(), m.end(), w))      # nome seguro capitalizado
+        if wl in _SAFE and not is_homo:
+            decided.append((m.start(), m.end(), w))      # nome seguro (início de frase NÃO anula)
         elif is_homo:
             if place:
                 pass                                     # "em Vitória" -> cidade: preserva
-            elif strong and not si:
-                decided.append((m.start(), m.end(), w))  # "a Vitória pediu" -> pessoa: redige
-            elif wl in _DENY and not si:
-                holds.append(w)                          # conhecido ambíguo -> retém
-            # senão: "foi uma vitória" / início de frase -> preserva
+            elif strong:
+                decided.append((m.start(), m.end(), w))  # "Vitória pediu" / "com Vitória" -> pessoa: redige
+            elif weak or wl in _DENY:
+                holds.append(w)                          # "a Vitória" / conhecido ambíguo -> RETÉM (não vaza certeza)
+            # senão: capitalizado sem sinal (ex.: "Vitória é a capital") -> preserva
     for s, e, orig in sorted(decided, key=lambda x: -x[0]):
         if orig not in mp:
             counts["PESSOA"] += 1
@@ -138,6 +141,7 @@ _RESIDUAL = [
     ("EMAIL", re.compile(r'\b[\w.+-]+@[\w-]+\.[\w.-]+\b')),
     ("CPF", re.compile(r'\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b')),
     ("URL", re.compile(r'(?i)\bhttps?://')),
+    ("NUM", re.compile(r'(?<!\d)\d{11,}(?!\d)')),   # número longo cru não classificado
 ]
 
 

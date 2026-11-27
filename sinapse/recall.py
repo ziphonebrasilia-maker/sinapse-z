@@ -175,7 +175,7 @@ def bloco(resultado):
     hits = resultado.get("hits", [])
     if not hits:
         return ""
-    linhas = ["🧠 Memória do Sinapse Z sobre este tema (metadados do cofre; considere antes de responder):"]
+    linhas = ["🧠 Metadados recuperados do cofre sobre este tema (referências; nenhum LLM recebe isto nesta demo):"]
     for h in hits:
         flag = " ⚠ pendente" if h["classe"] == "CANDIDATO" else ""
         linhas.append(f"- [{h['classe']}{flag}] {h['titulo']} ({h['data']}) — termos: {', '.join(h['termos'])}")
