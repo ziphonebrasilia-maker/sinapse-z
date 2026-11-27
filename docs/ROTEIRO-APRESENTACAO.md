@@ -99,7 +99,7 @@ candidato) e **fonte**. Inclui a decisão que acabei de aprovar na frente de voc
 
 ## Checklist antes de subir ao palco
 
-- [ ] `python3 -m unittest discover -s tests -v` → 46 OK.
+- [ ] `python3 -m unittest discover -s tests -v` → 53 OK.
 - [ ] `python3 server.py` sobe e abre em `127.0.0.1:8770`.
 - [ ] Testei os 4 passos no navegador.
 - [ ] `python3 demo.py` funciona (plano B).

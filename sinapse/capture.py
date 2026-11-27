@@ -186,15 +186,25 @@ class Store:
             return copy.deepcopy(self.data)
 
     def notes(self):
-        """Conhecimento aprovado como notas para o recall."""
-        out = []
+        """Conhecimento aprovado como notas para o recall.
+
+        Varre TODAS as versões, não só a última: continuar a conversa (ex.: uma
+        despedida) cria uma v2 com os itens de novo pendentes, mas a aprovação da v1
+        não é revogada — ela precisa continuar consultável (bug C03). Dedupe por
+        (fonte, texto aprovado) garante que a mesma regra apareça uma única vez; uma
+        regra de fato editada e reaprovada aparece como outra nota, com sua origem."""
+        out, seen = [], set()
         for sid, source in self.snapshot()["sources"].items():
-            version = source["versions"][-1]
-            for item in version["items"]:
-                if item["status"] != "aprovado":
-                    continue
-                out.append({"id": item["id"], "titulo": version["title"],
-                            "estado": "consolidado", "classe": "CONSOLIDADO",
-                            "fonte": f"{sid} · v{version['number']} · turno {item['turn']}",
-                            "data": item["approved_at"][:10], "corpo": item["approved_text"]})
+            for version in source["versions"]:
+                for item in version["items"]:
+                    if item.get("status") != "aprovado":
+                        continue
+                    key = (sid, item["approved_text"])
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    out.append({"id": item["id"], "titulo": version["title"],
+                                "estado": "consolidado", "classe": "CONSOLIDADO",
+                                "fonte": f"{sid} · v{version['number']} · turno {item['turn']}",
+                                "data": item["approved_at"][:10], "corpo": item["approved_text"]})
         return out

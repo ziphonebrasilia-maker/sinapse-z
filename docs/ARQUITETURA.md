@@ -56,5 +56,10 @@ conversa fictícia ──► capture.Store.capture()
 - **Persistência opcional.** `Store(path=…)` (ou `server.py --state`) faz o conhecimento
   aprovado **sobreviver ao reinício** (grava atômico a cada mutação). Sem `path`, roda só em
   memória (padrão da demo e dos testes).
+- **Aprovação persiste entre versões.** `notes()` varre **todas** as versões de uma fonte,
+  não só a última: continuar a conversa (uma despedida) cria uma v2 com os itens de novo
+  pendentes, mas a aprovação da v1 **não é revogada** — segue consultável. Dedupe por (fonte,
+  texto) mantém uma regra única; uma regra de fato editada e reaprovada aparece como outra
+  nota, com sua origem (versão/turno), para o leitor distinguir vigente × proposta.
 - **Fail-closed.** Em qualquer dúvida de privacidade, retém — não vaza. A cobertura de nome
   erra para o lado de reter (over-redaction aceita; ALL-CAPS não é nome).

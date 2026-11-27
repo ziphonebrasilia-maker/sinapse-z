@@ -63,6 +63,10 @@ _SPEECH = {
     "aprovam", "vendem", "atendem", "pagam", "recebem", "autorizam", "solicitam",
     # pronomes clíticos
     "me", "te", "nos", "lhe"}
+# Construção de NOME antes do token: "se chama X", "o nome é X", "chamada X",
+# "sou (a) X" → X é nome próprio. Catch do caso J04 ("a cliente se chama Dalva").
+_NAMING = {"chama", "chamo", "chamava", "chamam", "chamada", "chamado", "chamados",
+           "chamadas", "nome", "apelido", "sou"}
 
 # --------------------------------------------------------------------------- #
 # Camada 1 — INFRA.                                                            #
@@ -129,16 +133,24 @@ def _titlecase(w):
 
 
 def _apposition(text, end):
-    """Token seguido de ', [artigo] <papel>' → 'Vitória, a atendente' = pessoa."""
-    ma = re.match(r"\s*,\s*(?:a|o|as|os|um|uma)\s+([A-Za-zÀ-ÿ]+)", text[end:end + 40])
-    return bool(ma and deacc(ma.group(1)) in _ROLES)
+    """Token seguido de ', [artigo] <papel>' → 'Vitória, a atendente' = pessoa.
+    MAS se o papel é seguido de OUTRO nome Titlecase ('Vitória, a gerente Cássia'),
+    a aposição descreve esse nome — não o token. Sem isso, 'Em Vitória, a gerente
+    Cássia' trataria a CIDADE como pessoa (falso positivo J02)."""
+    ma = re.match(r"\s*,\s*(?:a|o|as|os|um|uma)\s+([A-Za-zÀ-ÿ]+)\s*([A-Za-zÀ-ÿ]*)", text[end:end + 60])
+    if not ma or deacc(ma.group(1)) not in _ROLES:
+        return False
+    return not _titlecase(ma.group(2))          # papel seguido de nome → aposição é dele, não do token
 
 
 def _redact_valor(text, mp, counts):
     """Camada 2b: redige valor avulso; PRESERVA valor em política operacional.
     Devolve (texto, nº redigidos)."""
     def _sub(m):
-        janela = set(re.findall(r"[a-zà-ÿ]+", deacc(m.string[max(0, m.start() - 40):m.start()])))
+        # a dica de limite só vale DENTRO da mesma frase: em "Limite: R$ 760. Paguei
+        # R$ 83." o "Limite" não pode preservar o pagamento da frase seguinte (C02).
+        seg = re.split(r'[.!?;\n]', m.string[max(0, m.start() - 60):m.start()])[-1]
+        janela = set(re.findall(r"[a-zà-ÿ]+", deacc(seg)))
         if janela & _THRESH:
             return m.group(0)                            # constante de regra: preserva
         key = m.group(0)
@@ -179,7 +191,12 @@ def _redact_names(text, mp, counts):
         speech_after = next_ok and nxt in _SPEECH
         person_prep = prev_ok and prev in _PERSON_PREP
         appos = _apposition(text, m.end())
-        strong = role_before or speech_after or person_prep or appos  # sinal FORTE de pessoa
+        # construção de nome ("se chama X" / "o nome é X") — olha 1-2 tokens antes,
+        # sem cruzar fronteira de frase
+        prev2 = deacc(toks[i - 2].group(0)) if i > 1 else ""
+        prev2_ok = i > 1 and not re.search(r'[.!?:;\n]', text[toks[i - 2].end():toks[i - 1].start()])
+        naming = (prev_ok and prev in _NAMING) or (prev_ok and prev2_ok and prev2 in _NAMING)
+        strong = role_before or speech_after or person_prep or appos or naming  # sinal FORTE de pessoa
         place = prev_ok and prev in _PLACE_PREP          # sinal de lugar (cidade)
         weak = prev_ok and prev in _ARTICLE              # só artigo -> pessoa possível, ambíguo
         is_homo = wl in _HOMO

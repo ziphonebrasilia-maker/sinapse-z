@@ -289,7 +289,8 @@ class TestRecallRobusto(unittest.TestCase):
         # trazendo o VALOR da regra (o erro que ela evita depende do R$ 500)
         import json as _json
         base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        convs = _json.load(open(os.path.join(base, "fixtures/conversas.json")))["conversas"]
+        with open(os.path.join(base, "fixtures/conversas.json"), encoding="utf-8") as _fh:
+            convs = _json.load(_fh)["conversas"]
         conv = [c for c in convs if c["source_id"] == "demo-politica-aprovacao"][0]
         st = Store()
         r = st.capture(conv)
@@ -368,6 +369,63 @@ class TestHonestidadeDocs(unittest.TestCase):
         # a contagem declarada deve bater com a suíte real
         n_real = _count_tests()
         self.assertEqual(int(m.group(1)), n_real, "contagem do README ≠ suíte real")
+
+
+class TestAstra(unittest.TestCase):
+    """Rodada independente do Astra — bugs reproduzíveis."""
+
+    def test_j02_cidade_nao_vira_pessoa_em_aposicao(self):
+        # "Em Vitória, a gerente Cássia" — a aposição é da Cássia, não da cidade
+        out, info = S.scrub("Em Vitória, a gerente Cássia revisa. A Vitória aprova o envio.")
+        self.assertEqual(out.count("Vitória"), 1)             # a cidade (1ª) permanece
+        self.assertGreaterEqual(info["nomes"], 2)             # Cássia + a pessoa "Vitória"
+
+    def test_j02_controle_cidade_isolada(self):
+        out, info = S.scrub("A oficina fica em Vitória desde março.")
+        self.assertIn("Vitória", out)
+        self.assertEqual(info["nomes"], 0)
+
+    def test_j04_nome_apresentado_por_construcao(self):
+        out, info = S.scrub("A cliente se chama Dalva. O contato é dalva@example.invalid.")
+        self.assertNotIn("Dalva", out)                        # "se chama X" → nome
+        self.assertIn("[EMAIL#1]", out)
+
+    def test_c02_valor_nao_vaza_entre_frases(self):
+        # "Limite" não pode preservar o pagamento da frase SEGUINTE
+        out, _ = S.scrub("Limite: R$ 760. Paguei R$ 83.")
+        self.assertIn("R$ 760", out)                          # constante da regra fica
+        self.assertNotIn("R$ 83", out)                        # pagamento avulso redige
+        self.assertIn("[VALOR#1]", out)
+
+    def test_j03_duas_frases_separa_limite_de_pagamento(self):
+        out, _ = S.scrub("Regra: acima de R$ 760,00 confira o lacre. Ontem paguei R$ 83,40 pelo frete.")
+        self.assertIn("R$ 760,00", out)
+        self.assertNotIn("83,40", out)
+
+    def test_c03_regra_persiste_ao_continuar_conversa(self):
+        st = Store()
+        regra = "Regra: toda flauta exige lacre violeta antes do despacho."
+        r1 = st.capture({"source_id": "atelier", "title": "Ateliê",
+                         "messages": [{"role": "user", "text": regra}]})
+        it = r1["items"][0]
+        st.review(r1["source_id"], r1["version"], it["id"], it["text"])
+        self.assertEqual(len(st.notes()), 1)
+        # continuar a conversa com uma despedida cria a v2
+        r2 = st.capture({"source_id": "atelier", "title": "Ateliê",
+                         "messages": [{"role": "user", "text": regra},
+                                      {"role": "user", "text": "Obrigado, até amanhã."}]})
+        self.assertEqual(r2["version"], 2)
+        self.assertEqual(len(st.notes()), 1)                  # a regra NÃO some (uma única vez)
+
+    def test_c03_sem_dupla_contagem_apos_reaprovar(self):
+        st = Store()
+        regra = "Regra: usar lacre violeta."
+        r1 = st.capture({"source_id": "s", "title": "t", "messages": [{"role": "user", "text": regra}]})
+        st.review(r1["source_id"], r1["version"], r1["items"][0]["id"], "usar lacre violeta")
+        r2 = st.capture({"source_id": "s", "title": "t",
+                         "messages": [{"role": "user", "text": regra}, {"role": "user", "text": "Valeu."}]})
+        st.review(r2["source_id"], r2["version"], r2["items"][0]["id"], "usar lacre violeta")
+        self.assertEqual(len(st.notes()), 1)                  # dedupe: mesma regra, uma nota
 
 
 def _count_tests():

@@ -16,7 +16,7 @@ linguagem no laço** e **sem nenhum dado pessoal real**.
 ```bash
 python3 server.py          # abre http://127.0.0.1:8770  (interface web)
 python3 demo.py            # roda o arco completo no terminal (sem navegador)
-python3 -m unittest discover -s tests -v    # 46 testes
+python3 -m unittest discover -s tests -v    # 53 testes
 ```
 
 Nada é instalado, nenhum hook é registrado, nenhuma conexão externa é aberta.

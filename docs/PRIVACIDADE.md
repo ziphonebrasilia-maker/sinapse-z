@@ -28,16 +28,18 @@
 - **Nome próprio:** por **sinais**, **não** por dicionário cego. Um nome Titlecase é
   redigido quando há sinal forte de pessoa, **mesmo fora das listas do elenco**: papel antes
   (*atendente Vitória*, *gerente Mariana*), verbo de fala/ação depois (*Vitória pediu*,
-  *Camila aprova*), companhia (*com Vitória*) ou aposição (*Vitória, a atendente*). Trata
-  **homógrafo** (pessoa × cidade × palavra): preposição de lugar preserva a cidade
-  (*em Vitória*); artigo isolado (*a Vitória*) é ambíguo e, na dúvida, **retém**. Os sinais
-  **não atravessam fronteira de frase** (*sócio. Abaixo…* não lê "sócio" como papel de
-  "Abaixo"), e início de frase **não** anula um sinal forte.
+  *Camila aprova*), companhia (*com Vitória*), aposição (*Vitória, a atendente*) ou
+  **construção de nome** (*a cliente se chama Dalva*, *o nome é X*). Trata **homógrafo**
+  (pessoa × cidade × palavra): preposição de lugar preserva a cidade (*em Vitória*); artigo
+  isolado (*a Vitória*) é ambíguo e, na dúvida, **retém**. Os sinais **não atravessam
+  fronteira de frase**, e a **aposição não conta** quando o papel é seguido de outro nome
+  (*Em Vitória, a gerente Cássia* → a cidade fica; a Cássia é que é redigida).
 - **Valor com contexto (decisão de produto):** um valor em R$ dentro de uma **política
   operacional** (*acima de / até / limite / alçada…*) é uma **constante de regra** e é
   **preservado** — senão a memória fica inútil (*"aprovação acima de [VALOR]"* não decide
-  nada). Um valor **avulso** (pagamento) continua **redigido**. Responde diretamente a
-  *"como o sistema diferencia pagamento particular de limite necessário para a regra?"*.
+  nada). Um valor **avulso** (pagamento) continua **redigido**. A dica de limite vale **só
+  dentro da mesma frase**: em *"Limite: R$ 760. Paguei R$ 83."* o limite fica e o pagamento
+  é redigido. Responde a *"como diferenciar pagamento particular de limite da regra?"*.
 
 ## Limite honesto
 
@@ -48,4 +50,10 @@ A camada de nome é **heurística**, e erra **para o lado de reter** (fail-close
 - **Sigla ALL-CAPS** (CPF, PIX, IP) **não** é tratada como nome, e um nome Titlecase **sem
   sinal** (p. ex. *Obrigado João*) **pode passar** — por isso a **revisão humana** é o
   backstop final antes de qualquer nota, e o **portão** retém o homógrafo ambíguo.
+- **O que é gravado na captura é o texto JÁ sanitizado**, não o bruto. Mas a cobertura é só
+  tão boa quanto a heurística: um nome Titlecase **sem nenhum sinal** que escape é gravado
+  sanitizado-porém-incompleto no *estado* (e no arquivo, se `--state`). O portão barra o que
+  deixa resíduo estruturado ou homógrafo ambíguo; o resto depende da **revisão humana antes
+  do cofre**. Por isso "guardar sem vazar" é uma propriedade **do que o detector cobre**, não
+  uma garantia universal — e as construções cobertas estão listadas acima.
 - Não há **NER** nem dependência externa: é regra + léxico, auditável e sem custo.
