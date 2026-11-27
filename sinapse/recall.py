@@ -1,0 +1,156 @@
+# -*- coding: utf-8 -*-
+"""Sinapse Z — recall ativo (memória por mensagem), com separador TEMA × CONVERSA.
+
+O problema: a cada mensagem o sistema pergunta "há conhecimento no cofre sobre
+isto?". Se ele responder a qualquer frase, vira ruído. A chave é separar
+palavra DE TEMA (substantivo de domínio: repasse, lead, homógrafo, aceite...)
+de palavra DE CONVERSA (verbo/pronome/genérico: fazer, próximo, passo, hoje...).
+
+Dois mecanismos combinados:
+  1. STOPWORD LIST PT — função + verbos comuns + palavras de conversa + genéricos
+     de conteúdo. Substantivos de domínio NÃO entram, então sobrevivem.
+  2. BACKSTOP POR FREQUÊNCIA (df) — termo presente em > df_frac_max das notas é
+     comum demais para discriminar e é descartado.
+Exige >= min_termos termos de CONTEÚDO sobreviventes casando a nota; senão SILÊNCIO.
+
+Descoberta real do projeto: df sozinho NÃO separa (dois termos podem ter a mesma
+frequência) — a stopword list é o discriminador; o df é só rede de segurança.
+
+Saída: só METADADOS (classe/título/data/termos). O conteúdo da nota nunca é
+injetado — quem decide abrir a nota é o leitor. Recall é read-only, custo zero.
+"""
+import re
+import unicodedata
+
+DEFAULT_CFG = {"min_termos": 2, "teto": 4, "min_len_prompt": 12,
+               "max_termos": 8, "df_frac_max": 0.85, "stop_extra": []}
+# df_frac_max alto de propósito: nesta base pequena (dezenas de notas) o
+# discriminador é a STOPWORD LIST + o piso de 2 termos; o backstop por frequência
+# é a rede que só morde em escala (centenas de notas), derrubando o termo onipresente.
+
+# Stopword PT: função + pronomes + formas verbais comuns + conversa + genéricos
+# de conteúdo (trabalho/passo/próximo/hoje...). Substantivos de domínio ficam de
+# fora de propósito — é isso que separa tema de conversa.
+_STOP_SRC = (
+    "de da do das dos a o as os e em no na nos nas um uma uns umas que para por com se ao aos "
+    "the of and to is são é ser sendo sido sou somos foi fomos foram era eram seja sejam "
+    "esta estar estou está estamos estão estava estavam estive esteve estiveram "
+    "ter tem tenho temos têm tinha tinham teve tiveram tendo tido haver há havia houve "
+    "fazer faz faço fazemos fazem fiz fez fizemos feito fazendo ir vou vai vamos vão indo "
+    "vir vem venho veio dar dá dou damos dão deu dando dado ver vejo vê vemos viu vendo "
+    "dizer diz digo dizem disse falar fala falo falam falou querer quero quer querem queria "
+    "poder pode posso podem podia pôde dever deve devo devem ficar fica fico ficam ficou "
+    "passar passa passo passam passou pegar pega colocar coloca deixar deixa deixe "
+    "achar acho acha saber sei sabe precisar preciso precisa usar usa uso começar começa "
+    "comecar comeca comecou continuar continua mandar manda mande pensar pensa penso "
+    "meu minha meus minhas seu sua seus suas teu tua nosso nossa dele dela deles delas "
+    "eu tu ele ela nos nós vos você vocês eles elas me te lhe se lhes mim ti si "
+    "isso isto aquilo esse essa este esta aquele aquela esses essas estes estas "
+    "aqui ali la lá ca cá onde quando como qual quais quanto quantos porque pois "
+    "não nao sim talvez mais menos muito pouco bem mal já ja ainda só so também tambem "
+    "mas ou nem porém então entao assim portanto logo depois antes agora hoje ontem "
+    "amanha amanhã cedo tarde noite dia manha manhã semana mês mes ano enfim afinal "
+    "oi olá ola bom boa obrigado obrigada valeu beleza show legal ótimo otimo certo pronto "
+    "favor rápido rapido tipo coisa coisas gente cara mano pessoal galera okay ok "
+    "proximo próximo proxima próxima passo passos ponto pontos parte partes forma formas "
+    "modo maneira questão questao assunto ideia ideias conversa pergunta resposta "
+    "melhor pior maior menor novo nova geral trabalho trabalhar outro outra outros outras "
+    "nessa nesse dessa desse disso num numa cada todo toda todos todas algum alguma "
+    "entre sem sobre até ate contra desde após apos sob entendi entende quero fazer "
+    "tudo nada algo alguem alguém ninguem ninguém todo mundo isso tudo certo errado"
+)
+
+
+def deacc(s):
+    return "".join(c for c in unicodedata.normalize("NFD", s or "")
+                   if unicodedata.category(c) != "Mn").lower()
+
+
+_STOP = {deacc(w) for w in _STOP_SRC.split()}
+
+
+def _stem(w):
+    """Stemming leve PT: nominalizações comuns + plural. Casa 'distribuição'≈
+    'distribui' e 'leads'≈'lead' sem um stemmer pesado. Aplicado dos dois lados."""
+    for suf in ("coes", "cao", "mentos", "mento"):
+        if w.endswith(suf) and len(w) - len(suf) >= 3:
+            return w[:-len(suf)]
+    if w.endswith("s") and len(w) > 4:
+        return w[:-1]
+    return w
+
+
+def termos(texto, cfg=None, limit=None):
+    """Extrai termos de CONTEÚDO (>=4 letras, fora da stopword, com stem)."""
+    cfg = cfg or DEFAULT_CFG
+    stop = _STOP | {deacc(x) for x in cfg.get("stop_extra", [])}
+    seen = []
+    for w in re.findall(r"[a-zà-ÿ0-9]{4,}", deacc(texto)):
+        if w in stop:
+            continue
+        s = _stem(w)
+        if s in seen:
+            continue
+        seen.append(s)
+    seen.sort(key=lambda w: -len(w))
+    return seen[:(limit or cfg.get("max_termos", 8))]
+
+
+def index(notes, cfg=None):
+    """Pré-computa termos de cada nota e a frequência (df) de cada termo."""
+    cfg = cfg or DEFAULT_CFG
+    df = {}
+    enriched = []
+    for n in notes:
+        tset = set(termos((n.get("titulo", "") + " " + n.get("corpo", "")), cfg, limit=40))
+        for t in tset:
+            df[t] = df.get(t, 0) + 1
+        enriched.append({**n, "termos": tset})
+    return enriched, df, len(notes)
+
+
+def consultar(prompt, notes, cfg=None):
+    """Recall por mensagem. Devolve {'hits': [...]} ou {'hits': []} (silêncio)."""
+    cfg = {**DEFAULT_CFG, **(cfg or {})}
+    ps = (prompt or "").strip()
+    if len(ps) < cfg["min_len_prompt"]:
+        return {"hits": [], "motivo": "curto"}
+    ts = termos(ps, cfg)
+    if len(ts) < cfg["min_termos"]:
+        return {"hits": [], "motivo": "sem-termos-de-conteudo"}
+
+    enriched, df, N = index(notes, cfg)
+    # backstop de frequência: descarta termo comum demais entre as notas
+    if N:
+        frac = cfg["df_frac_max"]
+        sobrev = [t for t in ts if df.get(t, 0) <= frac * N]
+    else:
+        sobrev = ts
+    if len(sobrev) < cfg["min_termos"]:
+        return {"hits": [], "motivo": "so-termos-genericos"}
+    sobrev_set = set(sobrev)
+
+    fortes = []
+    for n in enriched:
+        espec = [t for t in sorted(sobrev_set) if t in n["termos"]]
+        if len(espec) >= cfg["min_termos"]:
+            score = sum(3 if t in deacc(n.get("titulo", "")) else 1 for t in espec)
+            fortes.append((score, {"classe": n.get("classe", "CONSOLIDADO"),
+                                   "titulo": n.get("titulo", "?"), "data": n.get("data", "?"),
+                                   "fonte": n.get("fonte", "?"), "termos": espec}))
+    fortes.sort(key=lambda x: -x[0])
+    hits = [h for _, h in fortes[:cfg["teto"]]]
+    return {"hits": hits, "termos_busca": sobrev, "motivo": "ok" if hits else "sem-nota-forte"}
+
+
+def bloco(resultado):
+    """Formata o bloco 🧠 que o agente receberia (só metadados)."""
+    hits = resultado.get("hits", [])
+    if not hits:
+        return ""
+    linhas = ["🧠 Memória do Sinapse Z sobre este tema (metadados do cofre; considere antes de responder):"]
+    for h in hits:
+        flag = " ⚠ pendente" if h["classe"] == "CANDIDATO" else ""
+        linhas.append(f"- [{h['classe']}{flag}] {h['titulo']} ({h['data']}) — termos: {', '.join(h['termos'])}")
+    linhas.append("(Metadados só — abra a nota no cofre se precisar do conteúdo. Recall read-only, custo zero.)")
+    return "\n".join(linhas)
