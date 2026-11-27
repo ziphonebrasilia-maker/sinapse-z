@@ -25,15 +25,27 @@
 - **Infra:** URL, IPv4, caminho de arquivo (Unix/Windows/`~`), MAC, segredo rotulado.
 - **PII:** CPF, CNPJ, número de processo (CNJ), telefone, e-mail, cartão (16 díg.), IMEI,
   valor em reais, recibo, ID de recurso longo.
-- **Nome próprio:** por **sinais** — papel antes (*atendente Vitória*), verbo de fala
-  depois (*Vitória pediu*), companhia (*com Vitória*) — com tratamento de **homógrafo**
-  (pessoa × cidade × palavra). Início de frase **não** anula um sinal forte. Preposição de
-  lugar preserva a cidade (*em Vitória*); artigo isolado (*a Vitória*) é ambíguo e, na
-  dúvida, **retém** em vez de afirmar certeza.
+- **Nome próprio:** por **sinais**, **não** por dicionário cego. Um nome Titlecase é
+  redigido quando há sinal forte de pessoa, **mesmo fora das listas do elenco**: papel antes
+  (*atendente Vitória*, *gerente Mariana*), verbo de fala/ação depois (*Vitória pediu*,
+  *Camila aprova*), companhia (*com Vitória*) ou aposição (*Vitória, a atendente*). Trata
+  **homógrafo** (pessoa × cidade × palavra): preposição de lugar preserva a cidade
+  (*em Vitória*); artigo isolado (*a Vitória*) é ambíguo e, na dúvida, **retém**. Os sinais
+  **não atravessam fronteira de frase** (*sócio. Abaixo…* não lê "sócio" como papel de
+  "Abaixo"), e início de frase **não** anula um sinal forte.
+- **Valor com contexto (decisão de produto):** um valor em R$ dentro de uma **política
+  operacional** (*acima de / até / limite / alçada…*) é uma **constante de regra** e é
+  **preservado** — senão a memória fica inútil (*"aprovação acima de [VALOR]"* não decide
+  nada). Um valor **avulso** (pagamento) continua **redigido**. Responde diretamente a
+  *"como o sistema diferencia pagamento particular de limite necessário para a regra?"*.
 
 ## Limite honesto
 
-A camada de nome é **heurística**: pode errar em construções ambíguas. Por isso (a) o
-portão retém o homógrafo conhecido em posição ambígua e (b) a revisão humana é o backstop
-final antes de qualquer nota. A demo mostra os três casos de *Vitória* exatamente para
-deixar esse limite explícito.
+A camada de nome é **heurística**, e erra **para o lado de reter** (fail-closed):
+- **Over-redaction aceita:** um nome Titlecase com sinal forte é tratado como pessoa mesmo
+  quando é uma **empresa** (*Google avisou* → `[PESSOA]`) — a demo colapsa pessoa/empresa
+  num só rótulo; é o lado seguro.
+- **Sigla ALL-CAPS** (CPF, PIX, IP) **não** é tratada como nome, e um nome Titlecase **sem
+  sinal** (p. ex. *Obrigado João*) **pode passar** — por isso a **revisão humana** é o
+  backstop final antes de qualquer nota, e o **portão** retém o homógrafo ambíguo.
+- Não há **NER** nem dependência externa: é regra + léxico, auditável e sem custo.

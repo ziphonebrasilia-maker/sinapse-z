@@ -16,6 +16,8 @@ host, usuário) são descartados na captura — nunca entram no acervo.
 """
 import copy
 import hashlib
+import json
+import os
 import re
 import threading
 import unicodedata
@@ -70,9 +72,29 @@ def _motivo_bloqueio(bloqueios):
 
 
 class Store:
-    def __init__(self):
+    def __init__(self, path=None):
+        """path=None → só memória (padrão da demo e dos testes). Com `path`, o
+        conhecimento aprovado SOBREVIVE a reinícios: carrega na abertura e grava
+        (atômico) a cada mutação. É a prova de 'memória que não se perde ao fechar'."""
         self.lock = threading.RLock()
+        self.path = path
         self.data = {"sources": {}, "events": []}
+        if path and os.path.exists(path):
+            try:
+                with open(path, encoding="utf-8") as fh:
+                    d = json.load(fh)
+                if isinstance(d, dict) and isinstance(d.get("sources"), dict) and isinstance(d.get("events"), list):
+                    self.data = d
+            except (ValueError, OSError):
+                pass  # estado corrompido → começa limpo, sem derrubar o servidor
+
+    def _persist(self, data):
+        if not self.path:
+            return
+        tmp = self.path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, ensure_ascii=False)
+        os.replace(tmp, self.path)  # troca atômica: nunca deixa arquivo parcial
 
     # -- captura --------------------------------------------------------- #
     def capture(self, payload):
@@ -121,6 +143,7 @@ class Store:
                        "captured_at": _now(), "items": _suggestions(messages)}
             source["versions"].append(version)
             data["events"].append({"action": "captura", "source_id": sid, "version": number, "at": _now()})
+            self._persist(data)
             self.data = data
             return {"source_id": sid, "version": number, "duplicate": False,
                     "sanit": sanit, "items": version["items"]}
@@ -153,6 +176,7 @@ class Store:
             data["events"].append({"action": "aprovacao", "source_id": sid, "version": version,
                                    "item_id": item_id, "at": item["approved_at"],
                                    "approved_hash": _digest(approved)})
+            self._persist(data)
             self.data = data
             return {"approved": True, "duplicate": False}
 

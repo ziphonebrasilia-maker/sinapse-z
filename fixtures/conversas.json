@@ -32,6 +32,16 @@
         {"role": "user", "text": "Decisão: redigir nome próprio por sinais antes do acervo, tratando homógrafo (pessoa versus cidade), com portão fail-closed que retém o que sobrar."},
         {"role": "user", "text": "Regra: o mapa reverso de pseudônimo nunca é versionado nem sai da máquina."}
       ]
+    },
+    {
+      "source_id": "demo-politica-aprovacao",
+      "title": "TecnoFácil — política de aprovação de compras",
+      "messages": [
+        {"role": "user", "text": "A gerente Marcela pediu uma regra clara de alçada de compra."},
+        {"role": "assistant", "text": "Qual o limite pra precisar de aprovação do sócio?"},
+        {"role": "user", "text": "Decisão: compra acima de R$ 500 precisa de aprovação do sócio. Abaixo disso o atendente resolve sozinho."},
+        {"role": "user", "text": "Regra: reembolso é liberado até R$ 200 sem segunda assinatura; acima disso, duas pessoas assinam."}
+      ]
     }
   ]
 }

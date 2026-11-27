@@ -120,9 +120,15 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
+    global STORE
     ap = argparse.ArgumentParser(description="Sinapse Z — demo local (dados fictícios)")
     ap.add_argument("--port", type=int, default=8770)
+    ap.add_argument("--state", default=None,
+                    help="arquivo de estado (liga persistência: o conhecimento aprovado "
+                         "sobrevive ao reinício). Sem ele, roda só em memória.")
     args = ap.parse_args()
+    if args.state:
+        STORE = Store(args.state)
     srv = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     print(f"Sinapse Z • demo • dados fictícios • http://127.0.0.1:{srv.server_port}", flush=True)
     print("Somente local (127.0.0.1). Ctrl+C encerra. Sem hook, sem rede externa.", flush=True)

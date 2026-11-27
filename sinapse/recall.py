@@ -23,10 +23,12 @@ import re
 import unicodedata
 
 DEFAULT_CFG = {"min_termos": 2, "teto": 4, "min_len_prompt": 12,
-               "max_termos": 8, "df_frac_max": 0.85, "stop_extra": []}
-# df_frac_max alto de propósito: nesta base pequena (dezenas de notas) o
-# discriminador é a STOPWORD LIST + o piso de 2 termos; o backstop por frequência
-# é a rede que só morde em escala (centenas de notas), derrubando o termo onipresente.
+               "max_termos": 8, "df_frac_max": 0.85, "df_min_n": 12, "stop_extra": []}
+# O backstop por frequência (df) é a rede que só morde EM ESCALA: só liga quando há
+# pelo menos `df_min_n` notas. Numa base pequena (poucas notas) ele ficaria quente
+# demais — um termo legítimo presente em todas as notas seria descartado, e um cofre
+# recém-começado (1 nota) não recuperaria a própria nota. Abaixo do limiar, o
+# discriminador é a STOPWORD LIST + o piso de 2 termos (como projetado).
 
 # Stopword PT: função + pronomes + formas verbais comuns + conversa + genéricos
 # de conteúdo (trabalho/passo/próximo/hoje...). Substantivos de domínio ficam de
@@ -54,7 +56,7 @@ _STOP_SRC = (
     "favor rápido rapido tipo coisa coisas gente cara mano pessoal galera okay ok "
     "proximo próximo proxima próxima passo passos ponto pontos parte partes forma formas "
     "modo maneira questão questao assunto ideia ideias conversa pergunta resposta "
-    "melhor pior maior menor novo nova geral trabalho trabalhar outro outra outros outras "
+    "novo nova geral trabalho trabalhar outro outra outros outras "
     "nessa nesse dessa desse disso num numa cada todo toda todos todas algum alguma "
     "entre sem sobre até ate contra desde após apos sob entendi entende quero fazer "
     "tudo nada algo alguem alguém ninguem ninguém todo mundo isso tudo certo errado "
@@ -70,6 +72,24 @@ def deacc(s):
 
 
 _STOP = {deacc(w) for w in _STOP_SRC.split()}
+
+# Tabela de SINÔNIMOS do domínio (pequena, explícita, auditável — NÃO é um modelo).
+# Resolve a dependência de formulação: "cliente/identificar/duplicado" na pergunta
+# casam "lead/identidade/duplica" na nota. Aplicada dos dois lados, após o stem.
+_ALIAS = {
+    "cliente": "lead", "clientes": "lead", "comprador": "lead", "consumidor": "lead",
+    "identificar": "identidade", "identificacao": "identidade", "identifica": "identidade",
+    "duplicado": "duplicata", "duplicada": "duplicata", "duplicados": "duplicata",
+    "duplica": "duplicata", "duplicidade": "duplicata",
+    "aprovar": "aprovacao", "aprova": "aprovacao", "aprovacao": "aprovacao",
+    "aprovou": "aprovacao", "aprovam": "aprovacao", "aprovado": "aprovacao",
+    "aprovada": "aprovacao", "alcada": "aprovacao",
+}
+
+
+def _canon(w, s):
+    """Mapeia a palavra (crua ou stemizada) para o termo canônico do domínio."""
+    return _ALIAS.get(w) or _ALIAS.get(s) or s
 
 
 def _stem(w):
@@ -91,7 +111,7 @@ def termos(texto, cfg=None, limit=None):
     for w in re.findall(r"[a-zà-ÿ0-9]{4,}", deacc(texto)):
         if w in stop:
             continue
-        s = _stem(w)
+        s = _canon(w, _stem(w))
         if s in seen:
             continue
         seen.append(s)
@@ -124,7 +144,7 @@ def separar(ps, cfg=None):
             if w not in conversa:
                 conversa.append(w)
         else:
-            s = _stem(w)
+            s = _canon(w, _stem(w))
             if s not in tema:
                 tema.append(s)
     tema.sort(key=lambda w: -len(w))
@@ -145,8 +165,9 @@ def consultar(prompt, notes, cfg=None):
         return {"hits": [], "motivo": "sem-termos-de-conteudo", **base}
 
     enriched, df, N = index(notes, cfg)
-    # backstop de frequência: descarta termo comum demais entre as notas
-    if N:
+    # backstop de frequência: só EM ESCALA (N >= df_min_n) descarta termo comum demais.
+    # Numa base pequena ele ficaria quente demais (ver DEFAULT_CFG) — então não morde.
+    if N >= cfg["df_min_n"]:
         frac = cfg["df_frac_max"]
         sobrev = [t for t in ts if df.get(t, 0) <= frac * N]
     else:
@@ -164,7 +185,8 @@ def consultar(prompt, notes, cfg=None):
             score = sum(3 if t in deacc(n.get("titulo", "")) else 1 for t in espec)
             fortes.append((score, {"classe": n.get("classe", "CONSOLIDADO"),
                                    "titulo": n.get("titulo", "?"), "data": n.get("data", "?"),
-                                   "fonte": n.get("fonte", "?"), "termos": espec}))
+                                   "fonte": n.get("fonte", "?"), "termos": espec,
+                                   "corpo": n.get("corpo", "")}))
     fortes.sort(key=lambda x: -x[0])
     hits = [h for _, h in fortes[:cfg["teto"]]]
     return {"hits": hits, "motivo": "ok" if hits else "sem-nota-forte", **base}

@@ -38,7 +38,10 @@ Escolha **"Brainstorm TecnoFácil — distribuição de leads"** e clique **Capt
   de aprovar.
 - Clique **Aprovar** na Decisão. "Eu, humano, aprovei. Só agora virou memória." (a nota
   fica verde e cai no **Cofre**, passo 4).
-- **Frase de efeito:** "A IA sugere; quem decide o que é verdade sou eu."
+- **Seja preciso:** quem marca os candidatos é uma **regra fixa** que varre linhas
+  `Decisão:/Regra:` — **não** há IA escolhendo. A IA é só o interlocutor da conversa.
+- **Frase de efeito:** "O sistema marca candidatos por regra; quem decide o que vira
+  verdade sou eu."
 
 ## Passo 3 — Recall ativo: dispara sozinho (o diferencial de utilidade) (90s)
 
@@ -96,7 +99,7 @@ candidato) e **fonte**. Inclui a decisão que acabei de aprovar na frente de voc
 
 ## Checklist antes de subir ao palco
 
-- [ ] `python3 -m unittest discover -s tests -v` → 12 OK.
+- [ ] `python3 -m unittest discover -s tests -v` → 46 OK.
 - [ ] `python3 server.py` sobe e abre em `127.0.0.1:8770`.
 - [ ] Testei os 4 passos no navegador.
 - [ ] `python3 demo.py` funciona (plano B).

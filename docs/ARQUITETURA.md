@@ -8,8 +8,9 @@ conversa fictícia ──► capture.Store.capture()
                          │  sanitize.scrub() em cada mensagem
                          │     1. infra  (URL, IP, caminho, MAC, segredo)
                          │     2. PII     (CPF, CNPJ, processo, tel, e-mail, cartão,
-                         │                 IMEI, valor, recibo, ID longo)
-                         │     3. nome    (próprio por sinais; homógrafo-ciente)
+                         │                 IMEI, recibo, ID longo)
+                         │     2b. valor   (avulso → redige; em política → preserva)
+                         │     3. nome    (próprio por sinais; fora do elenco; homógrafo-ciente)
                          │     4. portão  (fail-closed: resíduo → retém)
                          ▼
                    sugestões determinísticas (linhas Decisão/Regra/Pendência/Ideia,
@@ -41,9 +42,19 @@ conversa fictícia ──► capture.Store.capture()
 
 - **Sem LLM no laço.** Sanitização e recall são determinísticos → auditáveis, sem custo,
   reproduzíveis. O modelo de linguagem é o interlocutor externo, fora da demo.
-- **Humano no portão.** A IA só sugere; aprovação é explícita. Ideia/pendência não viram
-  conhecimento.
+- **Humano no portão.** A marcação de candidatos é **determinística** (regex das linhas
+  `Decisão:/Regra:/Pendência:/Ideia:` nos turnos do humano) — **não** há LLM sugerindo. A
+  aprovação é explícita e humana; ideia/pendência não viram conhecimento.
 - **Separador tema×conversa.** A stopword list é o discriminador (verbos/conversa ficam de
-  fora; substantivo de domínio sobrevive); o `df` é rede de escala; o piso de 2 termos
-  garante especificidade. Achado do projeto: `df` sozinho **não** separa.
-- **Fail-closed.** Em qualquer dúvida de privacidade, retém — não vaza.
+  fora; substantivo de domínio sobrevive); o `df` é rede que **só morde em escala**
+  (`N ≥ df_min_n`) — numa base pequena ficaria quente demais e derrubaria termo legítimo ou
+  uma base de 1 nota; o piso de 2 termos garante especificidade. Uma **tabela de sinônimos**
+  pequena e explícita (*cliente≈lead*, *identificar≈identidade*) cruza perguntas
+  equivalentes. Achado do projeto: `df` sozinho **não** separa.
+- **Valor com contexto.** Valor em R$ dentro de política (*acima de/até/limite*) é constante
+  de regra e é **preservado**; valor avulso (pagamento) é redigido.
+- **Persistência opcional.** `Store(path=…)` (ou `server.py --state`) faz o conhecimento
+  aprovado **sobreviver ao reinício** (grava atômico a cada mutação). Sem `path`, roda só em
+  memória (padrão da demo e dos testes).
+- **Fail-closed.** Em qualquer dúvida de privacidade, retém — não vaza. A cobertura de nome
+  erra para o lado de reter (over-redaction aceita; ALL-CAPS não é nome).

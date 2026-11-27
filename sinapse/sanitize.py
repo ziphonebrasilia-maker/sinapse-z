@@ -39,9 +39,30 @@ _ARTICLE = {"a", "o"}         # "a Vitória" -> pessoa POSSÍVEL, mas ambíguo -
 _ROLES = {"sr", "sra", "dr", "dra", "cliente", "clienta", "atendente", "vendedor",
           "vendedora", "funcionaria", "funcionario", "gerente", "socio", "socia",
           "dona", "dono", "colega", "chefe", "amiga", "amigo", "parceiro", "parceira"}
-_SPEECH = {"disse", "falou", "mandou", "pediu", "enviou", "respondeu", "avisou",
-           "ligou", "escreveu", "comentou", "perguntou", "reclamou", "confirmou",
-           "assinou", "aprovou", "vendeu", "atendeu", "me", "te", "nos", "lhe"}
+# Verbo de FALA/AÇÃO interpessoal depois do token → sujeito é pessoa. Inclui
+# presente, pretérito e plural (3ª pessoa). Só verbos que implicam um humano
+# agindo — NÃO entram genéricos de movimento/estado (vai, vem, fica, tem, é),
+# pra não redigir "Empate vai…" ou "Sistema fica…".
+_SPEECH = {
+    # pretérito (sing.)
+    "disse", "falou", "mandou", "pediu", "enviou", "respondeu", "avisou", "ligou",
+    "escreveu", "comentou", "perguntou", "reclamou", "confirmou", "assinou",
+    "aprovou", "vendeu", "atendeu", "pagou", "recebeu", "autorizou", "solicitou",
+    # pretérito (plural)
+    "disseram", "falaram", "mandaram", "pediram", "enviaram", "responderam",
+    "avisaram", "ligaram", "escreveram", "comentaram", "perguntaram", "reclamaram",
+    "confirmaram", "assinaram", "aprovaram", "venderam", "atenderam", "pagaram",
+    "receberam", "autorizaram", "solicitaram",
+    # presente (sing.)
+    "diz", "fala", "manda", "pede", "envia", "responde", "avisa", "liga",
+    "escreve", "comenta", "pergunta", "reclama", "confirma", "assina", "aprova",
+    "vende", "atende", "paga", "recebe", "autoriza", "solicita",
+    # presente (plural)
+    "dizem", "falam", "mandam", "pedem", "enviam", "respondem", "avisam", "ligam",
+    "escrevem", "comentam", "perguntam", "reclamam", "confirmam", "assinam",
+    "aprovam", "vendem", "atendem", "pagam", "recebem", "autorizam", "solicitam",
+    # pronomes clíticos
+    "me", "te", "nos", "lhe"}
 
 # --------------------------------------------------------------------------- #
 # Camada 1 — INFRA.                                                            #
@@ -66,9 +87,21 @@ _PII = [
     ("RECIBO", re.compile(r'\bZ-\d{4}-\d{3,6}\b')),
     ("EMAIL", re.compile(r'\b[\w.+-]+@[\w-]+\.[\w.-]+\b')),
     ("TEL", re.compile(r'(?<!\d)(?:\+?55\s?)?\(?\d{2}\)?\s?9?\d{4}[-\s]?\d{4}(?!\d)')),
-    ("VALOR", re.compile(r'R\$\s?\d[\d.,]*')),
     ("ID", re.compile(r'\b[A-Za-z0-9_-]{25,}\b')),
 ]
+
+# --------------------------------------------------------------------------- #
+# Camada 2b — VALOR com contexto.                                              #
+# Decisão de produto: um valor em R$ dentro de uma POLÍTICA operacional        #
+# (acima de / até / limite / alçada …) é uma CONSTANTE de regra, não dado      #
+# pessoal — é PRESERVADO, senão a memória fica inútil ("precisa de aprovação   #
+# acima de [VALOR]" não decide nada). Valor avulso (pagamento) continua         #
+# redigido. Isso resolve a tensão "limite necessário × pagamento particular".  #
+# --------------------------------------------------------------------------- #
+_VALOR = re.compile(r'R\$\s?\d[\d.,]*')
+_THRESH = {"acima", "abaixo", "ate", "limite", "limites", "minimo", "maximo",
+           "partir", "maior", "menor", "teto", "superior", "inferior", "excede",
+           "exceder", "ultrapassa", "ultrapassar", "faixa", "alcada"}
 
 # --------------------------------------------------------------------------- #
 # Camada 3 — NOME próprio por sinais (homógrafo-ciente).                        #
@@ -89,11 +122,45 @@ def _sentence_initial(text, start):
     return start == 0 or bool(re.search(r'[.!?:\n]\s*$', text[max(0, start - 3):start]))
 
 
-def _redact_names(text, mp, counts):
-    """Redige nome de pessoa. Devolve (texto, tiers, holds).
+def _titlecase(w):
+    """Primeira maiúscula E ao menos uma minúscula: nome próprio típico
+    (Camila, João). Exclui sigla ALL-CAPS (CPF, PIX, IP) e token de 1 letra."""
+    return bool(re.match(r"[A-ZÀ-Ý][a-zà-ÿ]", w))
 
-    holds = homógrafo conhecido em posição ambígua -> não vaza, mas sinaliza
-    para o portão RETER o item (uma olhada humana decide)."""
+
+def _apposition(text, end):
+    """Token seguido de ', [artigo] <papel>' → 'Vitória, a atendente' = pessoa."""
+    ma = re.match(r"\s*,\s*(?:a|o|as|os|um|uma)\s+([A-Za-zÀ-ÿ]+)", text[end:end + 40])
+    return bool(ma and deacc(ma.group(1)) in _ROLES)
+
+
+def _redact_valor(text, mp, counts):
+    """Camada 2b: redige valor avulso; PRESERVA valor em política operacional.
+    Devolve (texto, nº redigidos)."""
+    def _sub(m):
+        janela = set(re.findall(r"[a-zà-ÿ]+", deacc(m.string[max(0, m.start() - 40):m.start()])))
+        if janela & _THRESH:
+            return m.group(0)                            # constante de regra: preserva
+        key = m.group(0)
+        if key not in mp:
+            counts["VALOR"] = counts.get("VALOR", 0) + 1
+            mp[key] = f"[VALOR#{counts['VALOR']}]"
+        return mp[key]
+    before = counts.get("VALOR", 0)
+    out = _VALOR.sub(_sub, text)
+    return out, counts.get("VALOR", 0) - before
+
+
+def _redact_names(text, mp, counts):
+    """Redige nome de pessoa por SINAIS. Devolve (texto, nº, holds).
+
+    Sinais FORTES de pessoa: papel antes (atendente X), verbo de fala depois
+    (X pediu), companhia (com X), aposição (X, a atendente). Com sinal forte,
+    um nome Titlecase é redigido MESMO FORA das listas do elenco — a cobertura
+    não depende de dicionário. Siglas ALL-CAPS e tokens sem sinal são preservados
+    (o portão + a revisão humana são o backstop; errar aqui é pro lado de reter).
+    holds = homógrafo conhecido em posição só-artigo (ambíguo) → não vaza certeza,
+    mas sinaliza para o portão RETER o item."""
     toks = list(_TOKEN.finditer(text))
     decided, holds = [], []
     for i, m in enumerate(toks):
@@ -104,10 +171,17 @@ def _redact_names(text, mp, counts):
             continue
         prev = deacc(toks[i - 1].group(0)) if i > 0 else ""
         nxt = deacc(toks[i + 1].group(0)) if i + 1 < len(toks) else ""
-        si = _sentence_initial(text, m.start())
-        strong = (prev in _ROLES) or (nxt in _SPEECH) or (prev in _PERSON_PREP)  # sinal FORTE de pessoa
-        place = (prev in _PLACE_PREP)                    # sinal de lugar (cidade)
-        weak = (prev in _ARTICLE)                        # artigo -> pessoa possível, ambíguo
+        # sinais de adjacência NÃO atravessam fronteira de frase (. ! ? : ; \n):
+        # "sócio. Abaixo disso" não pode ler "sócio" como papel de "Abaixo".
+        prev_ok = i > 0 and not re.search(r'[.!?:;\n]', text[toks[i - 1].end():m.start()])
+        next_ok = i + 1 < len(toks) and not re.search(r'[.!?:;\n]', text[m.end():toks[i + 1].start()])
+        role_before = prev_ok and prev in _ROLES
+        speech_after = next_ok and nxt in _SPEECH
+        person_prep = prev_ok and prev in _PERSON_PREP
+        appos = _apposition(text, m.end())
+        strong = role_before or speech_after or person_prep or appos  # sinal FORTE de pessoa
+        place = prev_ok and prev in _PLACE_PREP          # sinal de lugar (cidade)
+        weak = prev_ok and prev in _ARTICLE              # só artigo -> pessoa possível, ambíguo
         is_homo = wl in _HOMO
 
         if wl in _DENY and not is_homo:
@@ -118,13 +192,15 @@ def _redact_names(text, mp, counts):
         if wl in _SAFE and not is_homo:
             decided.append((m.start(), m.end(), w))      # nome seguro (início de frase NÃO anula)
         elif is_homo:
-            if place:
+            if strong:
+                decided.append((m.start(), m.end(), w))  # pessoa vence lugar (inclui aposição)
+            elif place:
                 pass                                     # "em Vitória" -> cidade: preserva
-            elif strong:
-                decided.append((m.start(), m.end(), w))  # "Vitória pediu" / "com Vitória" -> pessoa: redige
-            elif weak or wl in _DENY:
-                holds.append(w)                          # "a Vitória" / conhecido ambíguo -> RETÉM (não vaza certeza)
-            # senão: capitalizado sem sinal (ex.: "Vitória é a capital") -> preserva
+            elif weak:
+                holds.append(w)                          # "a Vitória" -> ambíguo: RETÉM
+            # capitalizado sem sinal -> preserva
+        elif _titlecase(w) and strong:
+            decided.append((m.start(), m.end(), w))      # nome FORA da lista, com sinal forte: redige
     for s, e, orig in sorted(decided, key=lambda x: -x[0]):
         if orig not in mp:
             counts["PESSOA"] += 1
@@ -189,6 +265,10 @@ def scrub(text, mp=None):
                 mp[key] = f"[{label}#{counts[label]}]"
             return mp[key]
         out = rx.sub(_sub, out)
+
+    # 2b. VALOR com contexto (preserva constante de política; redige pagamento)
+    out, valor_n = _redact_valor(out, mp, counts)
+    pii_n += valor_n
 
     # 3. nome
     counts["PESSOA"] = 0

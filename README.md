@@ -16,7 +16,7 @@ linguagem no laço** e **sem nenhum dado pessoal real**.
 ```bash
 python3 server.py          # abre http://127.0.0.1:8770  (interface web)
 python3 demo.py            # roda o arco completo no terminal (sem navegador)
-python3 -m unittest discover -s tests -v    # 12 testes
+python3 -m unittest discover -s tests -v    # 46 testes
 ```
 
 Nada é instalado, nenhum hook é registrado, nenhuma conexão externa é aberta.
@@ -26,10 +26,13 @@ O servidor só escuta em `127.0.0.1` e não grava nada fora desta pasta.
 
 ## O que a demo mostra (quatro passos)
 
-1. **Sanitização em camadas** — `infra → PII → nome por homógrafo → portão fail-closed`.
-   O diferencial é a **camada de nome**: ela decide por **sinais**, não por dicionário
-   cego, tratando **homógrafos** — *a Vitória* (pessoa) é redigida, *em Vitória* (cidade)
-   e *uma vitória* (palavra) ficam.
+1. **Sanitização em camadas** — `infra → PII → valor-com-contexto → nome por sinais → portão
+   fail-closed`. O diferencial é a **camada de nome**: decide por **sinais**, não por
+   dicionário cego — redige nome **mesmo fora do elenco** quando há sinal forte de pessoa
+   (*gerente Mariana*, *Camila aprova*, *Vitória, a atendente*), e trata **homógrafos**
+   (*a Vitória* pessoa redige; *em Vitória* cidade e *uma vitória* palavra ficam). Um
+   **valor em R$** de política (*acima de R$ 500*) é **preservado** (constante da regra);
+   pagamento avulso é redigido.
 2. **Captura → revisão humana** — candidatos são marcados de forma determinística; só
    **Decisão** e **Regra** viram conhecimento, e **só com aprovação humana**.
 3. **Recall ativo (memória por mensagem)** — a cada frase o sistema pergunta "há algo no

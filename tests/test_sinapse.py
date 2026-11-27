@@ -2,6 +2,7 @@
 """Testes da demo Sinapse Z (stdlib unittest). Rode:  python3 -m unittest -v"""
 import os
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -192,6 +193,188 @@ class TestNomesEHelabels(unittest.TestCase):
         self.assertNotIn("injetado automaticamente", appjs)
         self.assertIn("metadados recuperados", appjs)
         self.assertIn("Nenhum LLM", idx)
+
+
+class TestCoberturaNome(unittest.TestCase):
+    """Revisão do júri, ponto 1: nome FORA do elenco, por sinal forte."""
+
+    def test_nome_desconhecido_com_papel_antes(self):
+        out, info = S.scrub("A gerente Mariana aprovou o desconto.")
+        self.assertGreaterEqual(info["nomes"], 1)
+        self.assertNotIn("Mariana", out)
+
+    def test_nome_desconhecido_verbo_de_fala_inicio_de_frase(self):
+        out, info = S.scrub("Fernando confirmou o pedido.")   # sem artigo, começo de frase
+        self.assertEqual(info["nomes"], 1)
+        self.assertNotIn("Fernando", out)
+
+    def test_nome_desconhecido_presente(self):
+        out, info = S.scrub("Decisão: Camila aprova compras acima de R$ 500.")
+        self.assertNotIn("Camila", out)                        # nome redigido
+        self.assertIn("R$ 500", out)                           # valor de regra preservado
+
+    def test_aposicao_vence_preposicao_de_lugar(self):
+        out, info = S.scrub("Enviei para Beatriz, a atendente responsável.")
+        self.assertNotIn("Beatriz", out)                       # 'para' não salva: aposição manda
+
+    def test_sigla_allcaps_nao_e_nome(self):
+        out, info = S.scrub("O servidor tem log com CPF e PIX.")
+        self.assertEqual(info["nomes"], 0)                     # CPF/PIX não viram [PESSOA]
+        self.assertIn("CPF", out)
+        self.assertIn("PIX", out)
+
+    def test_titlecase_sem_sinal_preserva(self):
+        out, info = S.scrub("Comprei o Relatório final.")      # sem sinal de pessoa
+        self.assertEqual(info["nomes"], 0)
+        self.assertIn("Relatório", out)
+
+    def test_sinal_nao_atravessa_fim_de_frase(self):
+        # "sócio. Abaixo disso" — o papel não pode vazar pela fronteira de frase
+        out, info = S.scrub("Falei com o sócio. Abaixo disso o atendente resolve.")
+        self.assertIn("Abaixo", out)
+        self.assertEqual(info["nomes"], 0)
+
+
+class TestValorEmRegra(unittest.TestCase):
+    """Revisão do júri, ponto 2: valor de política ≠ pagamento."""
+
+    def test_valor_em_politica_preserva(self):
+        out, info = S.scrub("Decisão: compra acima de R$ 500 precisa de aprovação do sócio.")
+        self.assertIn("R$ 500", out)                           # limite da regra sobrevive
+        self.assertNotIn("[VALOR", out)
+
+    def test_valor_ate_limite_preserva(self):
+        out, _ = S.scrub("Reembolso liberado até R$ 200 sem segunda assinatura.")
+        self.assertIn("R$ 200", out)
+
+    def test_pagamento_avulso_redige(self):
+        out, info = S.scrub("Recebi o PIX de R$ 250,00 do cliente.")
+        self.assertIn("[VALOR#1]", out)                        # pagamento continua redigido
+        self.assertNotIn("250", out)
+
+    def test_nome_redige_e_valor_de_regra_fica(self):
+        out, info = S.scrub("A gerente Solange definiu: compra acima de R$ 500 vai ao sócio.")
+        self.assertNotIn("Solange", out)                       # nome protegido
+        self.assertIn("R$ 500", out)                           # política preservada
+
+
+class TestRecallRobusto(unittest.TestCase):
+    """Revisão do júri, pontos 3 e 4: fora do roteiro e base pequena."""
+
+    @classmethod
+    def setUpClass(cls):
+        base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        cls.notes = vault.carregar(os.path.join(base, "vault_demo"))
+
+    def test_menor_fila_recupera(self):
+        r = recall.consultar("qual é a regra de menor fila?", self.notes)
+        self.assertTrue(any("menor fila" in h["titulo"].lower() for h in r["hits"]))
+
+    def test_pergunta_equivalente_cliente_duplicado(self):
+        # 'cliente/identificar/duplicado' ≈ 'lead/identidade/duplica' (sinônimo de domínio)
+        r = recall.consultar("como identificar um cliente duplicado?", self.notes)
+        self.assertTrue(any("Chave do lead" in h["titulo"] for h in r["hits"]))
+
+    def test_base_de_uma_nota_recupera_a_si(self):
+        uma = [self.notes[0]]
+        r = recall.consultar("como distribuir o lead por fila?", uma)
+        self.assertTrue(r["hits"])                              # não cai no df numa base pequena
+
+    def test_distribuir_leads_sem_regressao(self):
+        r = recall.consultar("como distribuir os leads entre os atendentes?", self.notes)
+        self.assertTrue(r["hits"])
+
+    def test_beneficio_decisao_volta_com_valor(self):
+        # ponta a ponta: captura a política, aprova, e a decisão volta numa conversa nova
+        # trazendo o VALOR da regra (o erro que ela evita depende do R$ 500)
+        import json as _json
+        base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        convs = _json.load(open(os.path.join(base, "fixtures/conversas.json")))["conversas"]
+        conv = [c for c in convs if c["source_id"] == "demo-politica-aprovacao"][0]
+        st = Store()
+        r = st.capture(conv)
+        for it in r["items"]:
+            if it["kind"] in ("decisao", "regra"):
+                st.review(r["source_id"], r["version"], it["id"], it["text"])
+        res = recall.consultar("vou aprovar uma compra de R$ 800, pode?", self.notes + st.notes())
+        self.assertTrue(res["hits"])
+        self.assertIn("R$ 500", res["hits"][0]["corpo"])     # valor preservado chega na recuperação
+
+
+class TestAbrirNota(unittest.TestCase):
+    """Revisão do júri, ponto 4: abrir a decisão e a fonte (sem LLM)."""
+
+    @classmethod
+    def setUpClass(cls):
+        base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        cls.notes = vault.carregar(os.path.join(base, "vault_demo"))
+
+    def test_hit_traz_corpo_e_fonte(self):
+        r = recall.consultar("qual a chave do lead?", self.notes)
+        self.assertTrue(r["hits"])
+        h = r["hits"][0]
+        self.assertTrue(h.get("corpo"))                        # dá pra abrir a nota
+        self.assertTrue(h.get("fonte"))
+
+    def test_bloco_do_agente_nao_traz_corpo(self):
+        r = recall.consultar("como funciona a privacidade e o homógrafo?", self.notes)
+        self.assertNotIn("fail-closed", recall.bloco(r))       # agente só vê metadados
+
+    def test_ui_oferece_abrir_nota(self):
+        base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(base, "web/app.js"), encoding="utf-8") as fh:
+            self.assertIn("abrir decisão", fh.read())
+
+
+class TestPersistencia(unittest.TestCase):
+    """Revisão do júri, ponto 5: memória sobrevive ao reinício."""
+
+    def test_sobrevive_reinicio(self):
+        p = os.path.join(tempfile.mkdtemp(), "state.json")
+        s1 = Store(p)
+        r = s1.capture({"source_id": "x", "title": "ok",
+                        "messages": [{"role": "user", "text": "Decisão: usar menor fila."}]})
+        dec = next(i for i in r["items"] if i["kind"] == "decisao")
+        s1.review(r["source_id"], r["version"], dec["id"], "usar menor fila")
+        s2 = Store(p)                                           # novo processo, mesmo arquivo
+        self.assertEqual(len(s2.notes()), 1)
+        self.assertEqual(s2.notes()[0]["corpo"], "usar menor fila")
+
+    def test_memoria_por_padrao_nao_grava(self):
+        st = Store()                                           # sem path → nada em disco
+        self.assertIsNone(st.path)
+
+
+class TestHonestidadeDocs(unittest.TestCase):
+    """Revisão do júri, ponto 6: rótulos honestos."""
+
+    def _read(self, rel):
+        base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(base, rel), encoding="utf-8") as fh:
+            return fh.read()
+
+    def test_roteiro_nao_afirma_ia_sugere(self):
+        self.assertNotIn("A IA sugere;", self._read("docs/ROTEIRO-APRESENTACAO.md"))
+
+    def test_arquitetura_marcacao_e_deterministica(self):
+        self.assertIn("determinística", self._read("docs/ARQUITETURA.md"))
+
+    def test_readme_contagem_de_testes_confere(self):
+        import re as _re
+        loaded = len([m for m in dir(sys.modules[__name__])])  # placeholder (não usado)
+        readme = self._read("README.md")
+        m = _re.search(r"#\s*(\d+)\s*testes", readme)
+        self.assertIsNotNone(m, "README deve declarar a contagem de testes")
+        # a contagem declarada deve bater com a suíte real
+        n_real = _count_tests()
+        self.assertEqual(int(m.group(1)), n_real, "contagem do README ≠ suíte real")
+
+
+def _count_tests():
+    loader = unittest.TestLoader()
+    base = os.path.dirname(os.path.abspath(__file__))
+    suite = loader.discover(base, pattern="test_*.py")
+    return suite.countTestCases()
 
 
 if __name__ == "__main__":

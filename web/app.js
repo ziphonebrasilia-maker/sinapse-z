@@ -119,9 +119,15 @@ function addUser(msg) { rcLog.append(el("div", "msg user", esc(msg))); scrollLog
 function addMem(hits) {
   const lis = hits.map(h => {
     const flag = h.classe === "CANDIDATO" ? ` <span class="flag">⚠ pendente</span>` : "";
-    return `<li>[${h.classe}]${flag} <b>${esc(h.titulo)}</b> <span class="meta">(${esc(h.data)})</span> — ${esc(h.termos.join(", "))}</li>`;
+    // "abrir decisão" é o HUMANO lendo a nota — <details> nativo, sem JS, sem LLM.
+    const open = h.corpo
+      ? `<details class="note-open"><summary>abrir decisão · ver fonte</summary>` +
+        `<div class="note-body">${esc(h.corpo)}</div>` +
+        `<div class="note-src">fonte: ${esc(h.fonte || "?")}</div></details>`
+      : "";
+    return `<li>[${h.classe}]${flag} <b>${esc(h.titulo)}</b> <span class="meta">(${esc(h.data)})</span> — ${esc(h.termos.join(", "))}${open}</li>`;
   }).join("");
-  rcLog.append(el("div", "mem", `<div class="memh">🧠 metadados recuperados automaticamente nesta demo (referências do cofre — nenhum LLM recebe isto)</div><ul>${lis}</ul>`));
+  rcLog.append(el("div", "mem", `<div class="memh">🧠 metadados recuperados automaticamente nesta demo (referências do cofre — nenhum LLM recebe isto; clique para abrir a nota e a fonte)</div><ul>${lis}</ul>`));
   scrollLog();
 }
 function addSil(motivo) {
