@@ -79,6 +79,15 @@ button.primary:hover{filter:brightness(1.07)}
 .brain .flag{color:var(--warn)}
 .brain .foot{color:var(--muted);font-size:12px;margin-top:8px}
 .silence{color:var(--silence);font-style:italic}
+.code{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:1px 5px;color:var(--gold-dim)}
+.chat{margin-top:14px;display:flex;flex-direction:column;gap:8px;min-height:40px}
+.chat:empty{display:none}
+.msg.user{align-self:flex-end;max-width:82%;background:#232017;border:1px solid var(--gold-dim);color:var(--ink);border-radius:12px 12px 2px 12px;padding:8px 12px;font-size:14px}
+.mem{align-self:flex-start;max-width:92%;background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:4px 12px 12px 12px;padding:9px 13px}
+.mem .memh{color:var(--gold);font-size:12.5px;margin-bottom:5px}
+.mem ul{margin:0;padding-left:17px}.mem li{font-size:13px;margin:2px 0}
+.mem .flag{color:var(--warn)} .mem .meta{color:var(--muted)}
+.sil{align-self:flex-start;color:var(--silence);font-style:italic;font-size:12.5px;padding:2px 4px}
 .vault{margin-top:14px;display:grid;gap:10px}
 .note{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px}
 .note .h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}

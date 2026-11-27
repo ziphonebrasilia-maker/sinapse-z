@@ -98,42 +98,55 @@ document.getElementById("cap-go").addEventListener("click", async () => {
   } catch (e) { capItems.innerHTML = `<span class="held">${esc(e.message)}</span>`; }
 });
 
-/* ---------- 3. Recall ativo ---------- */
+/* ---------- 3. Recall ativo — dispara por mensagem ---------- */
 const rcIn = document.getElementById("rc-in");
-const rcOut = document.getElementById("rc-out");
-const EXEMPLOS = [
-  "como a gente distribui os leads?",
-  "qual a chave do lead, telefone ou nome?",
-  "como funciona a privacidade e o homógrafo?",
-  "e aí, tudo certo? próximo passo de hoje?"
+const rcLog = document.getElementById("rc-log");
+const rcPlay = document.getElementById("rc-play");
+// Conversa de exemplo: alterna papo (silêncio) e tema (🧠), pra mostrar que
+// dispara sozinho E sabe calar.
+const CONVERSA = [
+  "Bom dia! Tudo certo por aí?",
+  "Preciso resolver a distribuição dos leads entre os atendentes hoje.",
+  "beleza, e qual o próximo passo?",
+  "lembra qual é a chave do lead, telefone ou nome?",
+  "valeu, mais tarde a gente continua",
+  "ah, e como fica a privacidade e o homógrafo no acervo?"
 ];
-const rcEx = document.getElementById("rc-ex");
-EXEMPLOS.forEach(q => {
-  const c = el("span", "chip", esc(q));
-  c.addEventListener("click", () => { rcIn.value = q; runRecall(); });
-  rcEx.append(c);
-});
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-async function runRecall() {
-  try {
-    const res = await api("/api/recall", {prompt: rcIn.value});
-    if (res.hits && res.hits.length) {
-      const lis = res.hits.map(h => {
-        const flag = h.classe === "CANDIDATO" ? ` <span class="flag">⚠ pendente</span>` : "";
-        return `<li>[${h.classe}]${flag} <b>${esc(h.titulo)}</b> <span class="meta">(${esc(h.data)})</span> — termos: ${esc(h.termos.join(", "))}</li>`;
-      }).join("");
-      rcOut.innerHTML = `<div class="brain"><h3>🧠 Memória do Sinapse Z sobre este tema</h3><ul>${lis}</ul>` +
-        `<div class="foot">Só metadados — abra a nota no cofre se precisar do conteúdo. Read-only, custo zero.</div></div>`;
-    } else {
-      const motivo = {"curto": "mensagem curta", "sem-termos-de-conteudo": "só palavras de conversa",
-                      "so-termos-genericos": "termos comuns demais", "sem-nota-forte": "nada forte no cofre"}[res.motivo] || res.motivo;
-      rcOut.innerHTML = `<div class="silence">🤫 silêncio — ${esc(motivo)}. (nenhum metadado injetado)</div>`;
-    }
-    rcOut.classList.remove("hidden");
-  } catch (e) { rcOut.innerHTML = `<span class="held">${esc(e.message)}</span>`; rcOut.classList.remove("hidden"); }
+function scrollLog() { rcLog.scrollTop = rcLog.scrollHeight; }
+function addUser(msg) { rcLog.append(el("div", "msg user", esc(msg))); scrollLog(); }
+function addMem(hits) {
+  const lis = hits.map(h => {
+    const flag = h.classe === "CANDIDATO" ? ` <span class="flag">⚠ pendente</span>` : "";
+    return `<li>[${h.classe}]${flag} <b>${esc(h.titulo)}</b> <span class="meta">(${esc(h.data)})</span> — ${esc(h.termos.join(", "))}</li>`;
+  }).join("");
+  rcLog.append(el("div", "mem", `<div class="memh">🧠 injetado automaticamente — memória do cofre (só metadados)</div><ul>${lis}</ul>`));
+  scrollLog();
 }
-document.getElementById("rc-go").addEventListener("click", runRecall);
-rcIn.addEventListener("keydown", e => { if (e.key === "Enter") runRecall(); });
+function addSil(motivo) {
+  const m = {"curto": "mensagem curta", "sem-termos-de-conteudo": "só palavras de conversa",
+             "so-termos-genericos": "termos comuns demais", "sem-nota-forte": "nada forte no cofre"}[motivo] || motivo;
+  rcLog.append(el("div", "sil", `🤫 silêncio — ${esc(m)} · nada injetado`));
+  scrollLog();
+}
+async function onMessage(msg) {
+  if (!msg.trim()) return;
+  addUser(msg);
+  try {
+    const res = await api("/api/recall", {prompt: msg});   // dispara sozinho a cada mensagem
+    if (res.hits && res.hits.length) addMem(res.hits); else addSil(res.motivo);
+  } catch (e) { addSil(e.message); }
+}
+rcPlay.addEventListener("click", async () => {
+  rcPlay.disabled = true; rcLog.innerHTML = "";
+  for (const m of CONVERSA) { await onMessage(m); await sleep(1100); }
+  rcPlay.disabled = false;
+});
+document.getElementById("rc-clear").addEventListener("click", () => { rcLog.innerHTML = ""; });
+rcIn.addEventListener("keydown", e => {
+  if (e.key === "Enter") { onMessage(rcIn.value); rcIn.value = ""; }
+});
 
 /* ---------- 4. Cofre ---------- */
 const vaultList = document.getElementById("vault-list");

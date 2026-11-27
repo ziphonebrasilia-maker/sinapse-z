@@ -55,16 +55,19 @@
 
     <!-- 3. Recall ativo -->
     <section class="card">
-      <h2><span class="n">3</span> Recall ativo (memória por mensagem)</h2>
-      <p class="sub">Digite como se estivesse conversando. Tema de domínio traz a memória certa
-        (só metadados); conversa genérica cai em <b>silêncio</b>. O separador é a lista de
-        stopwords + uma rede por frequência.</p>
+      <h2><span class="n">3</span> Recall ativo — dispara sozinho a cada mensagem</h2>
+      <p class="sub"><b>A cada mensagem que entra</b>, o Sinapse consulta o cofre
+        <b>automaticamente</b> (um gancho de "mensagem recebida" — no sistema real, o hook
+        <span class="code">UserPromptSubmit</span>). Tema traz a memória (🧠, só metadados);
+        conversa genérica segue em <b>silêncio</b>. <b>Sem clique de busca.</b></p>
       <div class="row">
-        <input id="rc-in" type="text" placeholder="ex.: como a gente distribui os leads?">
-        <button id="rc-go" class="primary">Enviar</button>
+        <button id="rc-play" class="primary">▶ Rodar conversa de exemplo</button>
+        <button id="rc-clear">Limpar</button>
       </div>
-      <div class="chips" id="rc-ex"></div>
-      <div id="rc-out" class="out hidden"></div>
+      <div id="rc-log" class="chat"></div>
+      <div class="row">
+        <input id="rc-in" type="text" placeholder="…ou digite uma mensagem e tecle Enter — o recall roda sozinho">
+      </div>
     </section>
 
     <!-- 4. Cofre -->

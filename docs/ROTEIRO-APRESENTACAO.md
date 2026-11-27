@@ -40,17 +40,19 @@ Escolha **"Brainstorm TecnoFácil — distribuição de leads"** e clique **Capt
   fica verde e cai no **Cofre**, passo 4).
 - **Frase de efeito:** "A IA sugere; quem decide o que é verdade sou eu."
 
-## Passo 3 — Recall ativo (o diferencial de utilidade) (90s)
+## Passo 3 — Recall ativo: dispara sozinho (o diferencial de utilidade) (90s)
 
-Vá à caixa do passo 3. Use os botões de exemplo.
+Clique **▶ Rodar conversa de exemplo** e deixe correr — **não toque em nada**.
 
-- Clique **"como a gente distribui os leads?"** → aparece o bloco **🧠** com a nota certa,
-  **só metadados**. "Ele não despeja o conteúdo — ele me diz *que existe* memória sobre
-  isso e me deixa abrir se eu quiser. Custo zero, read-only."
-- Agora clique **"e aí, tudo certo? próximo passo de hoje?"** → **🤫 silêncio**. "Isso é o
-  mais difícil: **não falar**. Conversa genérica não vira ruído. O que separa 'tema' de
-  'conversa' é uma lista de palavras de conversa — a gente descobriu que frequência
-  sozinha não resolve."
+- "Repare: **eu não cliquei em buscar**. A cada mensagem que entra, o Sinapse consulta o
+  cofre **sozinho** — no sistema real é o gancho `UserPromptSubmit`, que roda em toda
+  mensagem."
+- Aponte a alternância: *"Bom dia, tudo certo?"* → **🤫 silêncio**; *"distribuição dos
+  leads…"* → **🧠 injetado automaticamente** (só metadados). "Ele aparece **só** quando há
+  tema real, e me diz *que existe* memória — não despeja o conteúdo."
+- "O mais difícil é **calar**: conversa genérica não vira ruído. O separador é a lista de
+  palavras de conversa — descobrimos que frequência sozinha não resolve."
+- Opcional: digite uma mensagem no campo e tecle Enter — o recall dispara sozinho nela também.
 - **Frase de efeito:** "Memória que fala o tempo todo é spam. A minha sabe calar a boca."
 
 ## Passo 4 — Cofre (20s)
