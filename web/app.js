@@ -1,9 +1,76 @@
 "use strict";
-// Sinapse Z — UI da demo. Sem estado sensível no cliente; tudo vem do servidor local.
+// Sinapse Z — UI da demo. Dois jeitos de rodar, MESMO código Python (sinapse/api.py):
+//  • servidor local (python3 server.py, só 127.0.0.1): a página chama a API por HTTP;
+//  • página publicada: o Python roda DENTRO deste navegador (Pyodide) e a página chama
+//    a API direto — sem servidor, nada do que se digita sai do computador de quem usa.
 
 const H = {"Content-Type": "application/json", "X-Sinapse-Lab": "local-demo"};
+const PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js";
+const CHAVE_ESTADO = "sinapse-demo-estado-v1";
+const NO_NAVEGADOR = (() => {
+  const q = new URLSearchParams(location.search).get("modo");
+  if (q === "navegador") return true;
+  if (q === "servidor") return false;
+  return !["127.0.0.1", "localhost"].includes(location.hostname);
+})();
+
+function aviso(texto, tipo) {
+  const s = document.getElementById("status");
+  if (!s) return;
+  s.textContent = texto;
+  s.className = "status" + (tipo ? " " + tipo : "");
+}
+function carregarScript(src) {
+  return new Promise((ok, falha) => {
+    const s = document.createElement("script");
+    s.src = src; s.onload = ok; s.onerror = () => falha(new Error("não consegui baixar o Python"));
+    document.head.append(s);
+  });
+}
+async function iniciarPython() {
+  aviso("⏳ Carregando o Sinapse dentro do seu navegador (Python) — alguns segundos na primeira vez…");
+  await carregarScript(PYODIDE_URL);
+  const py = await loadPyodide();
+  const lista = await (await fetch("manifesto.json", {cache: "no-cache"})).json();   // arquivos do repositório
+  for (const rel of lista) {
+    const r = await fetch("../" + rel, {cache: "no-cache"});   // sempre a versão publicada atual
+    if (!r.ok) throw new Error("arquivo ausente: " + rel);
+    const destino = "/app/" + rel;
+    py.FS.mkdirTree(destino.slice(0, destino.lastIndexOf("/")));
+    py.FS.writeFile(destino, await r.text());
+  }
+  py.FS.mkdirTree("/estado");
+  try {                                            // o que você aprovou antes, neste navegador
+    const salvo = localStorage.getItem(CHAVE_ESTADO);
+    if (salvo) py.FS.writeFile("/estado/estado.json", salvo);
+  } catch (e) { /* sem armazenamento local: segue só em memória */ }
+  py.runPython([
+    "import sys",
+    "sys.path.insert(0, '/app')",
+    "from sinapse.api import Api",
+    "from sinapse.capture import Store",
+    "API = Api(Store('/estado/estado.json'), '/app')",
+  ].join("\n"));
+  aviso("✓ Pronto. Tudo roda no seu navegador: nada do que você digita é enviado a um servidor.", "ok");
+  return {py, API: py.globals.get("API")};
+}
+const PRONTO = NO_NAVEGADOR ? iniciarPython() : null;
+if (PRONTO) PRONTO.catch(e => aviso("✗ Não foi possível iniciar a demo: " + e.message + ". Recarregue a página.", "erro"));
+
+function salvarEstado(py) {
+  try { localStorage.setItem(CHAVE_ESTADO, py.FS.readFile("/estado/estado.json", {encoding: "utf8"})); }
+  catch (e) { /* sem armazenamento local */ }
+}
 
 async function api(path, body) {
+  if (NO_NAVEGADOR) {
+    const {py, API} = await PRONTO;
+    const metodo = body === undefined ? "GET" : "POST";
+    const {status, body: data} = JSON.parse(API.chamar_json(metodo, path, body === undefined ? "" : JSON.stringify(body)));
+    if (status < 400 && (path === "/api/capture" || path === "/api/approve")) salvarEstado(py);
+    if (status >= 400) throw new Error(data.error || ("Erro " + status));
+    return data;
+  }
   const opt = body === undefined
     ? {headers: {"X-Sinapse-Lab": "local-demo"}}
     : {method: "POST", headers: H, body: JSON.stringify(body)};
@@ -11,6 +78,20 @@ async function api(path, body) {
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || ("Erro " + r.status));
   return data;
+}
+
+// No modo navegador: selo correto e botão para apagar os dados desta demo.
+if (NO_NAVEGADOR) {
+  const badge = document.querySelector(".badge");
+  if (badge) badge.textContent = "dados fictícios · roda no seu navegador · sem IA no laço";
+  const zerar = document.getElementById("zerar");
+  if (zerar) {
+    zerar.classList.remove("hidden");
+    zerar.addEventListener("click", () => {
+      try { localStorage.removeItem(CHAVE_ESTADO); } catch (e) { /* nada a apagar */ }
+      location.reload();
+    });
+  }
 }
 
 function esc(s) {

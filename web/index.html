@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sinapse Z — demo</title>
-  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="top">
@@ -18,6 +18,8 @@
     <span class="badge">dados fictícios · 100% local · sem IA no laço</span>
   </header>
 
+  <div id="status" class="status hidden" role="status" aria-live="polite"></div>
+
   <main>
     <p class="intro">
       Segundo cérebro pessoal: captura uma conversa de trabalho, <b>sanitiza</b> o que é
@@ -28,9 +30,10 @@
     <!-- 1. Sanitização -->
     <section class="card">
       <h2><span class="n">1</span> Sanitização em camadas</h2>
-      <p class="sub">Infra → PII → <b>nome por homógrafo</b> → portão fail-closed. O destaque
-        mostra o que foi redigido. Repare no homógrafo: <i>a Vitória</i> (pessoa) redige;
-        <i>em Vitória</i> (cidade) e <i>uma vitória</i> (palavra) ficam.</p>
+      <p class="sub">Infra → dados pessoais (inclui endereço) → <b>valor com contexto</b> →
+        <b>nome por sinais</b> → portão fail-closed. Apague o exemplo e cole o seu texto. Repare
+        no homógrafo: <i>a Vitória pediu</i> (pessoa) redige; <i>em Vitória</i> (cidade) e
+        <i>uma vitória</i> (palavra) ficam. É heurística: o que ela não reconhecer, você vê na revisão.</p>
       <textarea id="san-in" rows="4" spellcheck="false">A Vitória pediu a segunda via; o show foi em Vitória e no fim foi uma vitória. Cliente Tiago, CPF 123.456.789-00, fone (61) 99888-7777, servidor 192.168.0.14.</textarea>
       <div class="row">
         <button id="san-go" class="primary">Sanitizar</button>
@@ -94,8 +97,9 @@
   <footer>
     <p>Demonstração do Hack Brasil. Dados fictícios (TecnoFácil). Nenhum dado pessoal real.
       Aprovação local sem autenticação. Busca léxica, sem modelo de linguagem no laço.</p>
+    <p><button id="zerar" class="hidden">Apagar os dados desta demo (só deste navegador)</button></p>
   </footer>
 
-  <script src="/app.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>

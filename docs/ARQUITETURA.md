@@ -35,8 +35,17 @@ conversa fictícia ──► capture.Store.capture()
 | `sinapse/capture.py` | Store: captura, sugestão, revisão, notas | estado com lock, atômico |
 | `sinapse/recall.py` | recall por mensagem, separador tema×conversa | stopword + df + piso 2 |
 | `sinapse/vault.py` | carregador do cofre-demo | frontmatter simples |
-| `server.py` | HTTP local + API | só 127.0.0.1, CSP, sem log de conteúdo |
-| `web/` | interface | CSP estrita, sem inline |
+| `sinapse/api.py` | todas as rotas da demo | o MESMO código atende o servidor local e o navegador |
+| `server.py` | HTTP local que repassa para `api.py` | só 127.0.0.1, CSP, sem log de conteúdo |
+| `web/` | interface (+ `manifesto.json`) | sem script inline; no modo publicado carrega o Python no navegador |
+
+## Dois jeitos de rodar, um só código
+
+- **Local:** `python3 server.py` (só 127.0.0.1) serve a página e as rotas por HTTP.
+- **Publicado (GitHub Pages):** a página carrega o Python no próprio navegador (Pyodide),
+  lê os módulos de `sinapse/` e o cofre-demo listados em `web/manifesto.json` e chama
+  `Api.chamar_json` direto — **sem servidor**. Cada visitante tem a sua sessão; o estado
+  aprovado fica no `localStorage` daquele navegador (botão para apagar). Nada é enviado.
 
 ## Decisões de projeto
 

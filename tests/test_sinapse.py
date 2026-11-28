@@ -511,6 +511,11 @@ class TestNomeCompletoEValorNoPeriodo(unittest.TestCase):
         self.assertIn("R$ 840", out)
         self.assertNotIn("R$ 93", out)
 
+    def test_valor_nao_engole_a_pontuacao(self):
+        out, _ = S.scrub("Ontem paguei R$ 47. Coleta amanhã. Limite: R$ 1.250,00.")
+        self.assertIn("paguei [VALOR#1]. Coleta", out)          # o ponto final continua lá
+        self.assertIn("R$ 1.250,00.", out)                      # milhar e centavos inteiros
+
     def test_faixa_de_valores_de_politica(self):
         out, _ = S.scrub("Compra acima de R$ 500 e abaixo de R$ 2.000 vai ao sócio.")
         self.assertIn("R$ 500", out)
@@ -651,7 +656,7 @@ class TestPropostaEVigencia(unittest.TestCase):
 
 
 class TestInterfaceHTTP(unittest.TestCase):
-    """O mesmo comportamento pela API HTTP local (como um jurado testa)."""
+    """O mesmo comportamento pela API HTTP local."""
 
     @classmethod
     def setUpClass(cls):
@@ -706,6 +711,43 @@ class TestInterfaceHTTP(unittest.TestCase):
         it = r["items"][0]
         self.assertTrue(it["conflitos"])                         # alerta a regra vigente do telefone
         self.assertTrue(it["sugere_substituir"])
+
+
+class TestModoNavegador(unittest.TestCase):
+    """A página publicada roda o MESMO Python no navegador (Pyodide) via sinapse/api.py."""
+
+    BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    def test_manifesto_lista_todo_arquivo_que_o_python_precisa(self):
+        import glob
+        import json as _j
+        with open(os.path.join(self.BASE, "web", "manifesto.json"), encoding="utf-8") as fh:
+            manifesto = set(_j.load(fh))
+        precisa = {os.path.relpath(p, self.BASE) for p in
+                   glob.glob(os.path.join(self.BASE, "sinapse", "*.py"))
+                   + glob.glob(os.path.join(self.BASE, "vault_demo", "*.md"))}
+        precisa.add("fixtures/conversas.json")
+        self.assertEqual(manifesto, precisa)                     # nada esquecido, nada sobrando
+
+    def test_ponte_json_igual_ao_servidor(self):
+        import json as _j
+        from sinapse.api import Api
+        a = Api(Store(), self.BASE)
+        r = _j.loads(a.chamar_json("POST", "/api/recall", _j.dumps({"prompt": "qual a chave do lead?"})))
+        self.assertEqual(r["status"], 200)
+        self.assertTrue(r["body"]["hits"])
+        self.assertNotIn("corpo", r["body"]["hits"][0])
+        erro = _j.loads(a.chamar_json("POST", "/api/approve", _j.dumps({"source_id": "x"})))
+        self.assertEqual(erro["status"], 400)                    # erro de pedido vira 400 legível
+        self.assertTrue(erro["body"]["error"])
+        fx = _j.loads(a.chamar_json("GET", "/api/fixtures"))
+        self.assertEqual(fx["status"], 200)
+
+    def test_pagina_usa_caminhos_relativos(self):
+        with open(os.path.join(self.BASE, "web", "index.html"), encoding="utf-8") as fh:
+            html = fh.read()
+        self.assertIn('src="app.js"', html)                    # funciona em /repo/web/ do Pages
+        self.assertNotIn('src="/app.js"', html)
 
 
 def _count_tests():

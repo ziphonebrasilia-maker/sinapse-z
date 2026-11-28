@@ -1,0 +1,15 @@
+[
+ "sinapse/__init__.py",
+ "sinapse/api.py",
+ "sinapse/capture.py",
+ "sinapse/recall.py",
+ "sinapse/sanitize.py",
+ "sinapse/vault.py",
+ "fixtures/conversas.json",
+ "vault_demo/DEC-001-distribuicao-por-menor-fila.md",
+ "vault_demo/DEC-003-chave-do-lead-telefone.md",
+ "vault_demo/DEC-005-fora-do-horario-comercial.md",
+ "vault_demo/DEC-007-privacidade-redige-nome.md",
+ "vault_demo/IDEIA-002-pontuar-lead-por-origem.md",
+ "vault_demo/PEND-004-lead-nao-aceito-duas-vezes.md"
+]

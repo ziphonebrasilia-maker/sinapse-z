@@ -135,7 +135,7 @@ _PII = [
 # acima de [VALOR]" não decide nada). Valor avulso (pagamento) continua         #
 # redigido. Isso resolve a tensão "limite necessário × pagamento particular".  #
 # --------------------------------------------------------------------------- #
-_VALOR = re.compile(r'R\$\s?\d[\d.,]*')
+_VALOR = re.compile(r'R\$\s?\d+(?:[.,]\d+)*')
 _THRESH = {"acima", "abaixo", "ate", "limite", "limites", "minimo", "maximo",
            "partir", "maior", "menor", "teto", "superior", "inferior", "excede",
            "exceder", "ultrapassa", "ultrapassar", "faixa", "alcada"}

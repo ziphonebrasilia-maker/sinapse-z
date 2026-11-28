@@ -1,0 +1,114 @@
+# -*- coding: utf-8 -*-
+"""Sinapse Z — rotas da demo, num só lugar.
+
+O MESMO código atende os dois jeitos de rodar a demo:
+  • servidor local (`server.py`, só 127.0.0.1) — chama `Api.get/post` por HTTP;
+  • navegador (página publicada) — o Python roda DENTRO do navegador de quem
+    acessa (Pyodide) e a página chama `Api.post_json` direto, sem servidor: nada
+    do que a pessoa digita sai do computador dela.
+
+Rotas: GET  /healthz, /api/fixtures, /api/vault
+       POST /api/sanitize, /api/capture, /api/approve, /api/recall, /api/note
+"""
+import copy
+import json
+import os
+
+from . import recall, vault
+from .sanitize import scrub
+
+
+class Api:
+    def __init__(self, store, raiz):
+        self.store = store
+        self.raiz = str(raiz)
+
+    # -- acervo ----------------------------------------------------------- #
+    def acervo(self):
+        """Semente + aprovado, com vigência aplicada (substituídas = SUPERADA)."""
+        return self.store.acervo(vault.carregar(os.path.join(self.raiz, "vault_demo")))
+
+    def _vigentes(self):
+        return [n for n in self.acervo() if n.get("classe") != "SUPERADA"]
+
+    def _sugestao_substituicao(self, texto):
+        """ids das regras vigentes que o texto declara substituir (ou [])."""
+        if not recall.sugere_substituicao(texto):
+            return []
+        return [c["id"] for c in recall.conflitos(texto, self._vigentes())]
+
+    def _anotar_revisao(self, res):
+        """Para cada candidato ainda pendente, avisa se ele trata do mesmo assunto de
+        uma regra já VIGENTE (possível conflito/substituição). Cópia: não toca o estado."""
+        res = copy.deepcopy(res)
+        vigentes = self._vigentes()
+        for it in res.get("items", []):
+            if it.get("kind") in ("decisao", "regra") and it.get("status") != "aprovado":
+                c = recall.conflitos(it["text"], vigentes)
+                it["conflitos"] = c
+                it["sugere_substituir"] = bool(c) and recall.sugere_substituicao(it["text"])
+        return res
+
+    # -- rotas ------------------------------------------------------------ #
+    def get(self, path):
+        if path == "/healthz":
+            return 200, {"status": "ok", "mode": "fictional-demo"}
+        if path == "/api/fixtures":
+            with open(os.path.join(self.raiz, "fixtures", "conversas.json"), encoding="utf-8") as fh:
+                return 200, json.load(fh)
+        if path == "/api/vault":
+            return 200, {"notas": self.acervo()}
+        return 404, {"error": "Rota não encontrada."}
+
+    def _post(self, path, payload):
+        if not isinstance(payload, dict):
+            raise ValueError("Objeto JSON obrigatório.")
+        if path == "/api/sanitize":
+            clean, info = scrub(str(payload.get("text", ""))[:20000])
+            info.pop("mapa", None)                     # o mapa reverso nunca sai daqui
+            return 200, {"clean": clean, "info": info}
+        if path == "/api/capture":
+            return 200, self._anotar_revisao(self.store.capture(payload))
+        if path == "/api/approve":
+            substitui = payload.get("substitui")
+            if substitui is None:
+                # campo omitido = a mesma sugestão que a tela pré-marca: substitui só se o
+                # texto APROVADO declara mudança E conflita com regra vigente. Lista vazia
+                # explícita = não substituir nada.
+                substitui = self._sugestao_substituicao(str(payload.get("text", "")))
+            return 200, self.store.review(payload.get("source_id"), payload.get("version"),
+                                          payload.get("item_id"), payload.get("text", ""),
+                                          substitui=substitui)
+        if path == "/api/recall":
+            res = recall.consultar(str(payload.get("prompt", "")), self.acervo())
+            res["bloco"] = recall.bloco(res)
+            return 200, res                            # só metadados (sem corpo)
+        if path == "/api/note":
+            nota = recall.abrir(str(payload.get("id", ""))[:300], self.acervo())
+            if nota is None:
+                return 404, {"error": "Nota não encontrada."}
+            return 200, nota                           # corpo só quando o leitor abre
+        return 404, {"error": "Rota não encontrada."}
+
+    def post(self, path, payload):
+        """Executa a rota; erro de pedido vira 400 com mensagem segura."""
+        try:
+            return self._post(path, payload)
+        except (ValueError, TypeError, KeyError) as e:
+            return 400, {"error": str(e) or "Pedido inválido."}
+        except Exception:
+            return 500, {"error": "Falha interna. Nenhum detalhe privado é exibido."}
+
+    # -- ponte para o navegador (Pyodide) --------------------------------- #
+    def chamar_json(self, metodo, path, texto=""):
+        """Entrada/saída em texto JSON, para a página chamar o Python direto."""
+        if metodo == "GET":
+            status, body = self.get(path)
+        else:
+            try:
+                payload = json.loads(texto or "{}")
+            except ValueError:
+                status, body = 400, {"error": "JSON inválido."}
+            else:
+                status, body = self.post(path, payload)
+        return json.dumps({"status": status, "body": body}, ensure_ascii=False)

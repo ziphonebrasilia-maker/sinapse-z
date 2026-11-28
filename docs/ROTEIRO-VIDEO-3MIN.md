@@ -4,9 +4,11 @@
 > roteiro é enxuto e gira em torno de **um** benefício concreto: *uma decisão volta na hora
 > certa e evita um erro*. O roteiro longo (`ROTEIRO-APRESENTACAO.md`) fica para ensaio/palco.
 >
-> Antes de gravar: `python3 server.py --state /tmp/sinapse-demo.json` e abra
-> `http://127.0.0.1:8770`. (O `--state` deixa a decisão aprovada **sobreviver** — útil se a
-> gravação for em cortes.) Dados fictícios (TecnoFácil). **Não há LLM no laço.**
+> **Grave a demo ONLINE** (o mesmo link que vai no painel): abra
+> `https://ziphonebrasilia-maker.github.io/sinapse-z/` e espere a barra verde "Pronto". Antes
+> de começar, clique **Apagar os dados desta demo** (rodapé) para partir do zero. Se a
+> gravação for em cortes, a decisão aprovada sobrevive a recarregar a página. Dados
+> fictícios (TecnoFácil). **Não há LLM no laço.**
 
 ---
 
@@ -59,8 +61,8 @@ Abra o campo do **Recall** e digite, como numa conversa nova:
 ## Observações de gravação
 
 - **Seja preciso sobre o LLM:** nunca diga que a IA "responde" na demo — ela **para na
-  recuperação** (metadados + abrir a nota). Dizer o contrário é o que o parecer do júri
-  apontou.
-- Se cortar a gravação, o `--state` preserva a decisão aprovada entre os trechos.
+  recuperação** (metadados + abrir a nota). Prometer mais do que a demo mostra tira credibilidade.
+- Se cortar a gravação, a decisão aprovada continua salva no navegador entre os trechos.
+- Diga no vídeo, uma vez: *"tudo isso roda no seu navegador — o que você digita não sai do computador"*.
 - Tenha o **plano B** pronto: `python3 demo.py` roda o arco no terminal, caso o navegador falhe.
 - Mantenha abaixo de **3:00** — o excesso é cortado na submissão.

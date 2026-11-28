@@ -1,7 +1,8 @@
 # Roteiro de apresentação — Sinapse Z (Hack Brasil)
 
 > Para o Z apresentar. ~5 a 7 minutos. Tudo roda local, dados fictícios.
-> Antes de começar: `python3 server.py` e abra `http://127.0.0.1:8770` no navegador.
+> Antes de começar: abra a demo online (`https://ziphonebrasilia-maker.github.io/sinapse-z/`) e
+> espere "Pronto" — ou, sem internet, `python3 server.py` e `http://127.0.0.1:8770`.
 > Plano B, se o navegador falhar: `python3 demo.py` mostra o mesmo arco no terminal.
 
 ---
@@ -99,8 +100,8 @@ candidato) e **fonte**. Inclui a decisão que acabei de aprovar na frente de voc
 
 ## Checklist antes de subir ao palco
 
-- [ ] `python3 -m unittest discover -s tests -v` → 81 OK.
-- [ ] `python3 server.py` sobe e abre em `127.0.0.1:8770`.
+- [ ] `python3 -m unittest discover -s tests -v` → 85 OK.
+- [ ] A demo online abre e mostra "Pronto" (e, de reserva, `python3 server.py` sobe local).
 - [ ] Testei os 4 passos no navegador.
 - [ ] `python3 demo.py` funciona (plano B).
 - [ ] Repositório público, dados fictícios, licença MIT (ver `docs/ORIGEM.md`).

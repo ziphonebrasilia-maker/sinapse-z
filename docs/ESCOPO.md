@@ -23,7 +23,7 @@
 ## Fora de escopo (consciente)
 
 - Autenticação/multiusuário (a aprovação é local, sem login — declarado na UI).
-- Persistência em banco. Sem `--state`, o estado é só de memória e o reinício zera o que foi aprovado; com `python3 server.py --state arquivo.json`, as aprovações sobrevivem ao reinício (arquivo JSON local, gravação atômica).
+- Persistência em banco. Na demo online, as aprovações ficam no armazenamento do próprio navegador (sobrevivem a recarregar a página; botão para apagar). Localmente, sem `--state` o estado é só de memória e o reinício zera o que foi aprovado; com `python3 server.py --state arquivo.json`, as aprovações sobrevivem ao reinício (arquivo JSON local, gravação atômica).
 - Stemming pesado/NLP (usa stopword list + stem leve, suficiente para a narrativa).
 
 Esses cortes mantêm a demo pequena, auditável e 100% reproduzível em um comando.

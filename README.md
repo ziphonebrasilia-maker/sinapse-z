@@ -11,13 +11,20 @@ linguagem no laço** e **sem nenhum dado pessoal real**.
 
 ---
 
-## Rodar
+## Demo online
+
+**[Abrir a demo](https://ziphonebrasilia-maker.github.io/sinapse-z/)** — roda o mesmo código
+Python **dentro do seu navegador** (Pyodide): nada do que você digita é enviado a um servidor.
+As aprovações ficam só neste navegador (há um botão para apagar). Leva alguns segundos na
+primeira vez.
+
+## Rodar no seu computador
 
 ```bash
 python3 server.py          # abre http://127.0.0.1:8770  (interface web, só memória)
 python3 server.py --state estado.json   # idem, com as aprovações sobrevivendo ao reinício
 python3 demo.py            # roda o arco completo no terminal (sem navegador)
-python3 -m unittest discover -s tests -v    # 81 testes
+python3 -m unittest discover -s tests -v    # 85 testes
 ```
 
 Nada é instalado, nenhum hook é registrado, nenhuma conexão externa é aberta.
