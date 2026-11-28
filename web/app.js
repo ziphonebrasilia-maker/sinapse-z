@@ -71,9 +71,37 @@ function salvarEstado(py) {
   }
 }
 
+// DUAS ABAS: cada aba tem o seu Python, mas o localStorage é um só. Antes de QUALQUER
+// leitura ou gravação, a aba confere se outra aba mudou a memória e, se mudou, passa a
+// usar a versão de lá — assim ninguém grava uma cópia velha por cima do que a outra já
+// aprovou. (O armazenamento em Python também confere o arquivo antes de gravar.)
+function sincronizarAbas(py) {
+  let externo;
+  try { externo = localStorage.getItem(CHAVE_ESTADO); } catch (e) { return false; }
+  if (externo === ESTADO_SALVO) return false;
+  try {
+    if (externo === null) py.FS.unlink("/estado/estado.json");   // apagaram os dados lá
+    else py.FS.writeFile("/estado/estado.json", externo);
+  } catch (e) { /* já não havia arquivo */ }
+  ESTADO_SALVO = externo;
+  return true;
+}
+function outraAbaMudou() {
+  aviso("↻ Outra aba deste navegador mudou a memória; esta aba foi atualizada com ela.", "ok");
+  if (typeof window.__previaDesatualizada === "function") window.__previaDesatualizada();
+  setTimeout(() => loadVault(), 0);
+}
+if (NO_NAVEGADOR) {
+  window.addEventListener("storage", ev => {
+    if (ev.key !== CHAVE_ESTADO && ev.key !== null) return;
+    PRONTO.then(({py}) => { if (sincronizarAbas(py)) outraAbaMudou(); }).catch(() => {});
+  });
+}
+
 async function api(path, body) {
   if (NO_NAVEGADOR) {
     const {py, API} = await PRONTO;
+    if (sincronizarAbas(py)) outraAbaMudou();
     const metodo = body === undefined ? "GET" : "POST";
     const {status, body: data} = JSON.parse(API.chamar_json(metodo, path, body === undefined ? "" : JSON.stringify(body)));
     if (metodo === "POST") salvarEstado(py);
@@ -279,6 +307,8 @@ function renderPrevia(prev, payload, origem) {
   }
   tit.addEventListener("input", editou);
   campos.forEach(c => c.ta.addEventListener("input", editou));
+  // outra aba mudou a memória: o destino e as heranças desta prévia podem ter mudado
+  window.__previaDesatualizada = () => { assinada = ""; editou(); };
   mostrar(prev);
 
   const row = el("div", "row");
@@ -309,6 +339,7 @@ function renderPrevia(prev, payload, origem) {
       // conversa colada: se o título foi corrigido aqui, o formulário acompanha a correção
       if (origem === "colada" && titulo !== prev.title) document.getElementById("liv-tit").value = titulo;
       previaAberta = null;
+      window.__previaDesatualizada = null;
       renderItems(res);
       // o que você editou também passou pela proteção: se algo mudou ao gravar, mostra
       const mudou = [];
@@ -324,10 +355,10 @@ function renderPrevia(prev, payload, origem) {
       }
     } catch (e) {
       st.textContent = e.message;
-      if (/destino|herdad/i.test(e.message)) recalcular().catch(() => {});   // mostra o cálculo de agora
+      if (/destino|herdad|outra aba/i.test(e.message)) { assinada = ""; recalcular().catch(() => {}); }   // mostra o cálculo de agora
     }
   });
-  cancelar.addEventListener("click", () => { clearTimeout(relogio); previaAberta = null; capItems.innerHTML = ""; capSanit.innerHTML = ""; });
+  cancelar.addEventListener("click", () => { clearTimeout(relogio); previaAberta = null; window.__previaDesatualizada = null; capItems.innerHTML = ""; capSanit.innerHTML = ""; });
   row.append(ok, cancelar);
   box.append(row, st);
   capItems.append(box);

@@ -38,7 +38,7 @@ turno). Na despedida, silêncio de novo.
 python3 server.py          # abre http://127.0.0.1:8770  (interface web, só memória)
 python3 server.py --state estado.json   # idem, com as aprovações sobrevivendo ao reinício
 python3 demo.py            # roda o arco completo no terminal (sem navegador)
-python3 -m unittest discover -s tests -v    # 130 testes
+python3 -m unittest discover -s tests -v    # 135 testes
 python3 avaliacao/avaliar.py               # números medidos (ver abaixo)
 ```
 
@@ -133,7 +133,8 @@ medida frase a frase (`scrub`); a busca, pelo mesmo caminho da página, sem cliq
   da pergunta anterior.
 - **Propostas por regra fixa.** Viram candidatas as linhas com *Decisão:/Regra:* e frases como
   *"ficou combinado que…"*, *"a regra é…"*, *"decidimos…"*. Outras formas pedem o rótulo.
-- **Demo:** dados fictícios, aprovação sem login, um usuário por navegador.
+- **Demo:** dados fictícios, aprovação sem login, um usuário por navegador (várias abas do mesmo
+  navegador ficam sincronizadas; nenhuma grava por cima da outra).
 
 ## Estrutura
 

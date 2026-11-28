@@ -1366,6 +1366,82 @@ class TestHerancaVisivel(unittest.TestCase):
         self.assertEqual([h["id"] for h in r["hits"]], ["IDEIA-002"])
 
 
+class TestDuasAbas(unittest.TestCase):
+    """Auditoria de 28/11 (d967db3): a aba B, aberta antes, gravava a cópia velha dela por
+    cima da aprovação feita na aba A. Cada aba = um Store sobre o MESMO arquivo."""
+
+    BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    NAILON = "Regra: as cordas de náilon devem descansar 8 horas antes da afinação."
+
+    def _abas(self):
+        from sinapse.api import Api
+        p = os.path.join(tempfile.mkdtemp(), "estado.json")
+        return p, Api(Store(p), self.BASE), Api(Store(p), self.BASE)
+
+    def _aprova(self, a, title, txt):
+        _, cap = a.post("/api/capture", {"por_titulo": True, "title": title,
+                                         "messages": [{"role": "user", "text": txt}]})
+        it = cap["items"][0]
+        a.post("/api/approve", {"source_id": cap["source_id"], "version": cap["version"],
+                                "item_id": it["id"], "text": it["text"], "substitui": []})
+
+    @staticmethod
+    def _mostrado(p):
+        return [[i["kind"], i["text"], i["status"], i.get("approved_text", "")] for i in p["items"]]
+
+    def test_gravar_na_outra_aba_preserva_a_aprovacao(self):
+        from sinapse.api import Api
+        p, A, B = self._abas()
+        conv = {"por_titulo": True, "title": "Inventário de bordões",
+                "messages": [{"role": "user", "text": "Regra: o bordão de aço recebe uma etiqueta laranja."}]}
+        _, prevB = B.post("/api/preview", conv)                 # B abre o rascunho antes
+        self._aprova(A, "Escala de cordas", self.NAILON)       # A aprova
+        st, _ = B.post("/api/capture", {**conv, "messages": prevB["messages"], "esperado_versoes": 0,
+                                        "esperado_fonte": None, "esperado_itens": self._mostrado(prevB)})
+        self.assertEqual(st, 200)
+        A2 = Api(Store(p), self.BASE)                           # recarregar A
+        _, r = A2.post("/api/recall", {"prompt": "Quanto tempo as cordas de náilon descansam antes da afinação?"})
+        self.assertEqual(len(r["hits"]), 1)
+        _, n = A2.post("/api/note", {"id": r["hits"][0]["id"]})
+        self.assertIn("8 horas", n["corpo"])
+        self.assertEqual(len(A2.store.snapshot()["sources"]), 2)
+
+    def test_mesmo_titulo_com_previa_velha_nao_grava(self):
+        p, A, B = self._abas()
+        conv = {"por_titulo": True, "title": "Escala de cordas",
+                "messages": [{"role": "user", "text": "Regra: o bordão de aço recebe uma etiqueta laranja."}]}
+        _, prevB = B.post("/api/preview", conv)
+        self._aprova(A, "Escala de cordas", self.NAILON)
+        with open(p, encoding="utf-8") as fh:
+            antes = fh.read()
+        st, err = B.post("/api/capture", {**conv, "messages": prevB["messages"], "esperado_versoes": 0,
+                                          "esperado_fonte": None, "esperado_itens": self._mostrado(prevB)})
+        self.assertEqual(st, 400)                               # destino mudou: B confere de novo
+        with open(p, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), antes)                  # nada foi gravado por cima
+        _, prev2 = B.post("/api/preview", conv)                 # a prévia nova mostra a versão 2
+        self.assertEqual(prev2["continua_versao"], 1)
+
+    def test_gravacao_com_copia_velha_e_recusada(self):
+        p, A, B = self._abas()
+        self._aprova(A, "Escala de cordas", self.NAILON)
+        with self.assertRaises(ValueError):                     # B nunca releu o arquivo
+            B.store._persist(B.store.data)
+
+    def test_apagar_dados_numa_aba_vale_na_outra(self):
+        p, A, B = self._abas()
+        self._aprova(A, "Escala de cordas", self.NAILON)
+        self.assertTrue(B.store.snapshot()["sources"])
+        os.remove(p)                                            # "Apagar os dados" na aba A
+        self.assertFalse(B.store.snapshot()["sources"])
+
+    def test_pagina_sincroniza_as_abas_antes_de_cada_chamada(self):
+        with open(os.path.join(self.BASE, "web", "app.js"), encoding="utf-8") as fh:
+            js = fh.read()
+        self.assertIn("if (sincronizarAbas(py)) outraAbaMudou();", js)
+        self.assertIn('window.addEventListener("storage"', js)
+
+
 class TestAvaliacaoMedida(unittest.TestCase):
     """Os números do README saem do script de avaliação — nada digitado à mão."""
 

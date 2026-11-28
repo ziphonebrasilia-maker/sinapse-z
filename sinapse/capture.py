@@ -184,27 +184,56 @@ class Store:
         self.lock = threading.RLock()
         self.path = path
         self.data = {"sources": {}, "events": []}
-        if path and os.path.exists(path):
-            try:
-                with open(path, encoding="utf-8") as fh:
-                    d = json.load(fh)
-                if isinstance(d, dict) and isinstance(d.get("sources"), dict) and isinstance(d.get("events"), list):
-                    self.data = d
-            except (ValueError, OSError):
-                pass  # estado corrompido → começa limpo, sem derrubar o servidor
+        self._texto_disco = None          # o arquivo como estava na última leitura/gravação
+        self._sincronizar()
+
+    def _ler_disco(self):
+        try:
+            with open(self.path, encoding="utf-8") as fh:
+                return fh.read()
+        except OSError:
+            return None
+
+    def _sincronizar(self):
+        """Outra aba (ou outro processo) gravou o MESMO arquivo depois da nossa última
+        leitura ou gravação? Então recarrega ANTES de ler ou mudar: ninguém grava por
+        cima do que outro já confirmou. Arquivo apagado = dados apagados lá."""
+        if not self.path:
+            return
+        texto = self._ler_disco()
+        if texto == self._texto_disco:
+            return
+        self._texto_disco = texto
+        if texto is None:
+            self.data = {"sources": {}, "events": []}
+            return
+        try:
+            d = json.loads(texto)
+        except ValueError:
+            return  # estado corrompido → mantém o que tem, sem derrubar o servidor
+        if isinstance(d, dict) and isinstance(d.get("sources"), dict) and isinstance(d.get("events"), list):
+            self.data = d
 
     def _persist(self, data):
         if not self.path:
             return
+        if self._ler_disco() != self._texto_disco:
+            # outro gravou entre a nossa leitura e esta gravação: não sobrescreve
+            self._sincronizar()
+            raise ValueError("A memória mudou em outra aba enquanto você revisava. Nada foi "
+                             "guardado: confira de novo.")
+        texto = json.dumps(data, ensure_ascii=False)
         tmp = self.path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(data, fh, ensure_ascii=False)
+            fh.write(texto)
         os.replace(tmp, self.path)  # troca atômica: nunca deixa arquivo parcial
+        self._texto_disco = texto
 
     # -- captura --------------------------------------------------------- #
     def _por_titulo(self, titulo):
         """Conversa já guardada cujo título (protegido) é este — ou None."""
         with self.lock:
+            self._sincronizar()
             achadas = [(s["versions"][-1].get("captured_at", ""), sid)
                        for sid, s in self.data["sources"].items()
                        if s.get("versions") and s["versions"][-1].get("title") == titulo]
@@ -280,6 +309,7 @@ class Store:
         pelo portão NÃO impede a prévia: ela aponta o turno, para a pessoa corrigir."""
         sid, public, sanit, vhash, retidos = self._preparar(payload, permitir_retido=True)
         with self.lock:
+            self._sincronizar()
             fonte = copy.deepcopy(self.data["sources"].get(sid, {}))
             sup = copy.deepcopy(self.data.get("superseded", {}))
         versoes = fonte.get("versions", [])
@@ -294,6 +324,7 @@ class Store:
     def capture(self, payload):
         sid, public, sanit, vhash, _ = self._preparar(payload)
         with self.lock:
+            self._sincronizar()
             data = copy.deepcopy(self.data)
             # A tela diz para onde vai gravar (conversa nova ou versão N de uma existente).
             # Se o destino real for outro (título editado depois do cálculo, outra aba…),
@@ -339,6 +370,7 @@ class Store:
         """DESCARTAR um candidato: decisão humana explícita de que aquilo não vira
         conhecimento. Fica registrado e não volta como pendente ao continuar a conversa."""
         with self.lock:
+            self._sincronizar()
             data = copy.deepcopy(self.data)
             source = data["sources"].get(sid)
             if not source or source["versions"][-1]["number"] != version:
@@ -374,6 +406,7 @@ class Store:
         if ainfo["held"]:
             raise ValueError(_motivo_bloqueio([("texto de aprovação", ainfo)]) + " Nada foi aprovado.")
         with self.lock:
+            self._sincronizar()
             data = copy.deepcopy(self.data)
             source = data["sources"].get(sid)
             if not source or source["versions"][-1]["number"] != version:
@@ -412,6 +445,7 @@ class Store:
     # -- leitura --------------------------------------------------------- #
     def snapshot(self):
         with self.lock:
+            self._sincronizar()
             return copy.deepcopy(self.data)
 
     def notes(self):
@@ -439,6 +473,7 @@ class Store:
     def superseded(self):
         """{id_nota_antiga: {"by": id_nota_nova, "at": quando}}."""
         with self.lock:
+            self._sincronizar()
             return copy.deepcopy(self.data.get("superseded", {}))
 
     def acervo(self, semente=()):

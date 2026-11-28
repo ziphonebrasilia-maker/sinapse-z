@@ -115,6 +115,12 @@ conversa fictícia ──► capture.Store.capture()
   compara o arquivo de estado com o último salvo e, se mudou (captura, aprovação,
   descarte), grava no `localStorage` — sem lista de rotas para esquecer. Se o navegador
   recusar, a barra de status avisa.
+- **Várias abas, uma memória.** Cada aba tem o seu Python, mas o `localStorage` é um só.
+  Antes de **qualquer** chamada, a aba confere se outra aba mudou a memória e passa a usar
+  a versão de lá; o aviso `storage` do navegador faz o mesmo na hora e marca a prévia
+  aberta como desatualizada. No Python, o armazenamento relê o arquivo antes de ler ou
+  mudar e **recusa gravar** se ele mudou desde a última leitura — nenhuma aba (nem outro
+  processo com `--state`) grava uma cópia velha por cima do que outra já aprovou.
 - **Descartar é uma decisão.** `/api/discard` registra que o candidato não vira conhecimento;
   continuar a conversa não o traz de volta como pendente, e a API recusa aprová-lo.
 - **Conflito visível na busca.** Se duas regras vigentes encontradas tratam do mesmo
