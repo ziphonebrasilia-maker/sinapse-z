@@ -355,6 +355,23 @@ class TestPersistencia(unittest.TestCase):
 class TestHonestidadeDocs(unittest.TestCase):
     """Rótulos e contagens honestos."""
 
+    def test_material_publico_nao_promete_silencio_absoluto(self):
+        # auditoria 1f8fb88: "só quando há tema real" e "e só nela" excediam o que a demo entrega
+        # (4 de 8 conversas pessoais montadas com as palavras das regras trouxeram referência)
+        base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        proibidas = ("só nela", "quando há tema real", "na hora exata", "sem ruído",
+                     "cortado na submissão")
+        for rel in ("README.md", "web/index.html", "docs/ESCOPO.md", "docs/ROTEIRO-VIDEO-3MIN.md",
+                    "docs/ROTEIRO-APRESENTACAO.md"):
+            with open(os.path.join(base, rel), encoding="utf-8") as fh:
+                texto = fh.read().replace("**", "")
+            for frase in proibidas:
+                self.assertNotIn(frase, texto, (rel, frase))
+        with open(os.path.join(base, "README.md"), encoding="utf-8") as fh:
+            readme = fh.read()
+        self.assertIn("compra de uma ilha depende", readme)          # o ruído aparece com exemplo
+        self.assertIn("IDEIA-002", readme)                            # candidata, não regra aprovada
+
     def _read(self, rel):
         base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         with open(os.path.join(base, rel), encoding="utf-8") as fh:

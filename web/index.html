@@ -24,7 +24,8 @@
     <p class="intro">
       Segundo cérebro pessoal: captura uma conversa de trabalho, <b>sanitiza</b> o que é
       sensível, deixa um humano <b>aprovar</b> o que vira conhecimento, e <b>devolve</b> essa
-      memória durante novas conversas — sem ruído. Abaixo, os quatro passos, ao vivo.
+      memória durante novas conversas, quando a mensagem volta ao assunto de uma regra aprovada.
+      Abaixo, os quatro passos, ao vivo.
     </p>
 
     <!-- 1. Sanitização -->
@@ -71,8 +72,9 @@
     <section class="card">
       <h2><span class="n">3</span> Recall ativo — dispara sozinho a cada mensagem</h2>
       <p class="sub"><b>Cada mensagem enviada aqui</b> aciona a consulta ao cofre
-        <b>automaticamente</b> e devolve <b>metadados e referências</b> — tema traz a nota,
-        conversa genérica fica em <b>silêncio</b>. <b>Nenhum LLM está conectado</b> recebendo
+        <b>automaticamente</b> e devolve <b>metadados e referências</b> — o assunto de uma regra
+        traz a nota, conversa genérica fica em <b>silêncio</b>. A busca é por palavras: uma
+        conversa pessoal que repete as palavras de uma regra também pode trazê-la. <b>Nenhum LLM está conectado</b> recebendo
         esse contexto ou gerando resposta nova. No sistema real é o hook
         <span class="code">UserPromptSubmit</span>; o <i>autoplay</i> abaixo é uma sequência
         fictícia de demonstração, não prova de hook instalado nas ferramentas reais.</p>

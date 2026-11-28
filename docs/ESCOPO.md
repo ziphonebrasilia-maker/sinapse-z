@@ -3,7 +3,8 @@
 ## O que a demo É
 
 - Uma demonstração **funcional** e **fiel** do arco do Sinapse Z: guardar conhecimento de
-  conversas **protegendo o que é sensível** (o que o detector reconhece; o resto aparece na prévia para a pessoa corrigir antes de guardar) e devolvê-lo **sem ruído**.
+  conversas **protegendo o que é sensível** (o que o detector reconhece; o resto aparece na prévia para a pessoa corrigir antes de guardar) e devolvê-lo **quando o assunto volta** (busca por palavras: uma conversa pessoal com as
+  mesmas palavras de uma regra também pode trazê-la; o ruído está medido no README).
 - **Stdlib pura** (Python 3.9+), **dados fictícios** (TecnoFácil). Roda **no navegador** de
   quem acessa (Pyodide, página estática) ou **local** (`python3 server.py`, só 127.0.0.1) — o
   mesmo código Python nos dois.

@@ -3,7 +3,7 @@
 > **Penso, guardo, depois existo.**
 > Um segundo cérebro pessoal: captura conversas de trabalho, **sanitiza** o que é
 > sensível, deixa um humano **aprovar** o que vira conhecimento, e **devolve** essa
-> memória durante novas conversas — sem ruído.
+> memória durante novas conversas, quando a mensagem volta ao assunto de uma regra aprovada.
 
 Demonstração para o **Hack Brasil**. Código original, **stdlib pura** (Python 3.9+), roda
 **no seu navegador ou no seu computador** (nada do que você digita vai para servidor),
@@ -26,9 +26,12 @@ conversa ainda espera a sua decisão. Antes disso, uma prévia mostrou o texto j
 
 ![Revisão humana: a decisão aprovada vira conhecimento; a regra ao lado aguarda aprovação](docs/img/tela-revisao.png)
 
-**2. A regra volta sozinha na hora certa — e só nela.** A mesma pergunta antes de aprovar:
-silêncio. Depois: a referência da decisão, que se abre com a fonte (conversa, versão,
-turno). Na despedida, silêncio de novo.
+**2. A regra volta sozinha quando você fala do assunto dela.** A mesma pergunta antes de
+aprovar: silêncio. Depois: a referência da decisão, que se abre com a fonte (conversa,
+versão, turno). Na despedida, silêncio de novo. A busca é **por palavras**: uma conversa
+pessoal que repete as palavras de uma regra (*no meu videogame, a compra de uma ilha depende
+da aprovação do sócio*) também traz a referência — só o título; o conteúdo abre se você
+clicar.
 
 ![Memória por mensagem: silêncio antes de aprovar, a decisão volta depois, silêncio na despedida](docs/img/tela-recall.png)
 
@@ -38,7 +41,7 @@ turno). Na despedida, silêncio de novo.
 python3 server.py          # abre http://127.0.0.1:8770  (interface web, só memória)
 python3 server.py --state estado.json   # idem, com as aprovações sobrevivendo ao reinício
 python3 demo.py            # roda o arco completo no terminal (sem navegador)
-python3 -m unittest discover -s tests -v    # 156 testes
+python3 -m unittest discover -s tests -v    # 157 testes
 python3 avaliacao/avaliar.py               # números medidos (ver abaixo)
 ```
 
@@ -73,8 +76,9 @@ online só baixa a própria página e o Python do navegador, do CDN do Pyodide.)
 3. **Recall ativo (memória por mensagem)** — a cada frase o sistema pergunta "há algo no
    cofre sobre isto?". Tema de domínio traz a memória certa (**só metadados**); conversa
    genérica cai em **silêncio**. O separador tema×conversa é uma **stopword list** + uma
-   rede por frequência + piso de 2 termos. A busca é **léxica e por mensagem** (paráfrase
-   com vocabulário novo pode não achar). No cartão da busca, o corpo da nota só é carregado
+   rede por frequência + piso de 2 termos. A busca é **léxica e por mensagem**: paráfrase
+   com vocabulário novo pode não achar, e conversa pessoal com as mesmas palavras de uma
+   regra pode trazê-la. No cartão da busca, o corpo da nota só é carregado
    quando você a abre (o painel Cofre, que é o próprio acervo, mostra as notas inteiras).
 4. **Cofre de conhecimento** — notas curadas com **estado** (consolidado, candidato ou
    superada) e **fonte** (conversa, versão, turno).
@@ -122,8 +126,12 @@ congelado no commit `2af290d` antes do ajuste seguinte (lazer que não é ramo d
 *bastante* deixaram de contar como assunto): dava 29/30 e agora dá **30/30 (100%)**. A frase
 que disparava (*assisti a um filme… aprovação do sócio*) orientou parte do ajuste, então esse
 30/30 não é cego. Os ajustes nasceram de listas de revisões independentes; nelas, *vi um
-anúncio pago de curso de inglês* ainda traz a regra do anúncio: o silêncio em conversa
-pessoal é medido, não garantido.
+anúncio pago de curso de inglês* ainda traz a ideia candidata do anúncio (*IDEIA-002*, que
+ninguém aprovou). E numa amostra inédita de um revisor, montada de propósito com as palavras
+das regras (*no meu videogame, a compra de uma ilha depende da aprovação do sócio*, *a
+etiqueta azul no álbum de slides da infância*), 4 de 8 frases pessoais trouxeram uma
+referência. O silêncio em conversa pessoal é medido, não garantido: quanto mais a frase
+repete as palavras de uma regra, mais provável é a referência aparecer.
 
 Antes das correções de 28/11 (commit `32aadca`), o conjunto reservado dava 15/16 (94%)
 nas perguntas, 5/6 nos nomes com sinal e 1/2 nos valores de regra. As correções seguintes
@@ -148,7 +156,11 @@ medida frase a frase (`scrub`); a busca, pelo mesmo caminho da página, sem cliq
   regra pode não achar; perguntas de continuação (*"e qual era a cor mesmo?"*, *"e quantas
   escutas mesmo?"*) usam o assunto da pergunta anterior — a palavra nova precisa estar na mesma
   regra; ainda assim, uma retomada casual com palavra do trabalho pode trazer uma regra (*"E
-  o anúncio da TV, qual era mesmo?"* logo depois de falar de leads traz a do anúncio).
+  o anúncio da TV, qual era mesmo?"* logo depois de falar de leads traz a do anúncio). E o
+  contrário também vale: uma conversa pessoal que repete as palavras de uma regra (*no meu
+  videogame, a compra de uma ilha depende da aprovação do sócio*) traz a referência — a busca
+  não entende que o assunto é um jogo. Marcas de vida pessoal e de lazer pedem um termo a mais
+  em comum, o que reduz, mas não elimina, esse ruído.
 - **Propostas por regra fixa.** Viram candidatas as linhas com *Decisão:/Regra:* e frases como
   *"ficou combinado que…"*, *"a regra é…"*, *"decidimos…"*. Outras formas pedem o rótulo.
 - **Demo:** dados fictícios, aprovação sem login, um usuário por navegador (várias abas do mesmo

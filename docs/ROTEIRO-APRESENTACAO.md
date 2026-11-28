@@ -64,7 +64,9 @@ Clique **▶ Rodar conversa de exemplo** e deixe correr — **não toque em nada
   mensagem."
 - Aponte a alternância: *"Bom dia, tudo certo?"* → **🤫 silêncio**; *"distribuição dos
   leads…"* → **🧠 metadados recuperados automaticamente** (referências do cofre). "Ele
-  aparece **só** quando há tema real, e me diz *que existe* memória — não despeja o conteúdo."
+  aparece quando a mensagem usa as palavras de uma regra, e me diz *que existe* memória — não
+  despeja o conteúdo. É busca por palavras: uma conversa pessoal com as mesmas palavras de uma
+  regra também pode trazer a referência; aí eu ignoro, porque o conteúdo só abre se eu clicar."
 - **Seja preciso (importante):** "Cada mensagem que eu envio aqui aciona a consulta, e o
   retorno são **metadados e referências**. **Não há um modelo de linguagem conectado**
   recebendo isso nem gerando resposta nesta demo — ela mostra a **recuperação**. O autoplay
@@ -103,7 +105,10 @@ candidato ou superada) e **fonte**. Inclui a decisão que acabei de aprovar na f
 - **"Dá pra enganar o homógrafo?"** — "Dá, é heurística — por isso o portão retém o
   ambíguo conhecido e o humano é o backstop final. A demo mostra os três casos de Vitória."
 - **"Por que silêncio importa?"** — "Porque uma memória que responde a tudo ninguém usa.
-  O valor está em aparecer **só** quando há tema real."
+  Ela fica quieta na conversa casual dos conjuntos medidos (30 de 30, duas vezes); numa
+  conversa pessoal que repete as palavras de uma regra ela pode aparecer — um revisor achou 4
+  em 8 frases montadas assim. O cartão mostra só a referência, então o custo do erro é uma
+  linha a mais na tela."
 - **"É dado real?"** — "Zero. Empresa fictícia (TecnoFácil), nomes e documentos inventados."
 - **"Isso vai pro modelo?"** — "Nesta demo, não. Ela para na **recuperação dos metadados**;
   não há LLM conectado gerando resposta. No sistema real é o hook que entrega esse contexto
@@ -113,7 +118,7 @@ candidato ou superada) e **fonte**. Inclui a decisão que acabei de aprovar na f
 
 ## Checklist antes de subir ao palco
 
-- [ ] `python3 -m unittest discover -s tests -v` → 156 OK.
+- [ ] `python3 -m unittest discover -s tests -v` → 157 OK.
 - [ ] A demo online abre e mostra "Pronto" (e, de reserva, `python3 server.py` sobe local).
 - [ ] Testei os 4 passos no navegador.
 - [ ] `python3 demo.py` funciona (plano B).

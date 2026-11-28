@@ -16,7 +16,8 @@
 
 > "Eu decido coisas o dia inteiro conversando com IA sobre a minha loja. Semana passada
 > decidi uma regra de compra — e na semana seguinte **esqueci**. O **Sinapse Z** guarda essas
-> decisões **protegendo o que é sensível** e **me lembra na hora exata**. Tudo aqui é fictício."
+> decisões **protegendo o que é sensível** e **me lembra quando eu volto ao assunto**. Tudo
+> aqui é fictício."
 
 ## 0:15 – 0:50 · Guardar protegendo o sensível (Passo 1)
 
@@ -37,7 +38,7 @@ Clique **Guardar na memória** e depois **Aprovar** na Decisão.
 > decisão foi marcada por **regra fixa**, não é IA escolhendo. Só quando **eu** aprovo ela
 > passa a valer."
 
-## 1:15 – 1:50 · Lembrar na hora certa e evitar o erro (Passo 3)
+## 1:15 – 1:50 · Lembrar quando o assunto volta e evitar o erro (Passo 3)
 
 Digite de novo: `vou aprovar uma compra de R$ 800, pode?`
 - A memória **dispara sozinha**: aparece a referência *"TecnoFácil — política de aprovação de
@@ -46,7 +47,7 @@ Digite de novo: `vou aprovar uma compra de R$ 800, pode?`
   > fala de onde ela saiu. R$ 800 é acima de R$ 500: **não** aprovo sozinho, chamo o sócio.
   > **Esse é o erro que a memória evitou.**"
 - Digite `bom dia, tudo certo?` → **🤫 silêncio**.
-  > "E quando não há tema, ele **cala**."
+  > "E numa conversa que não fala de nenhuma regra, ele **fica quieto**."
 
 ## 1:50 – 2:35 · A regra muda — e a memória acompanha
 
@@ -63,11 +64,12 @@ R$ 500."* → **Capturar texto colado** → **Guardar na memória**.
 
 ## 2:35 – 3:00 · Fechamento
 
-> "Guardei protegendo nome e pagamento, só com a minha aprovação; ela voltou sozinha na hora
-> certa, com a fonte, e acompanhou a mudança. Nas **perguntas diretas** dos testes, com as
-> palavras da regra, a regra certa veio primeiro em **27 de 30** e em **16 de 16**; com outras
-> palavras, ela pode não aparecer — está medido no repositório. Roda **no seu navegador**,
-> **sem modelo de linguagem no laço**. *Penso, guardo, depois existo.*"
+> "Guardei protegendo nome e pagamento, só com a minha aprovação; ela voltou sozinha quando o
+> assunto voltou, com a fonte, e acompanhou a mudança. Nas **perguntas diretas** dos testes, com
+> as palavras da regra, a regra certa veio primeiro em **27 de 30** e em **16 de 16**. A busca é
+> por palavras: com outras palavras, ela pode não aparecer, e uma conversa pessoal com as mesmas
+> palavras pode trazê-la — está medido no repositório. Roda **no seu navegador**, **sem modelo
+> de linguagem no laço**. *Penso, guardo, depois existo.*"
 
 ---
 
@@ -78,4 +80,5 @@ R$ 500."* → **Capturar texto colado** → **Guardar na memória**.
 - Se cortar a gravação, a decisão aprovada continua salva no navegador entre os trechos.
 - Diga no vídeo, uma vez: *"tudo isso roda no seu navegador — o que você digita não sai do computador"*.
 - Tenha o **plano B** pronto: `python3 demo.py` roda o arco no terminal, caso o navegador falhe.
-- Mantenha abaixo de **3:00** — o excesso é cortado na submissão.
+- O regulamento exige vídeo de **no máximo 3:00**: confira a duração do arquivo final antes de
+  enviar (nada garante corte automático) e deixe o link acessível **sem login**.
