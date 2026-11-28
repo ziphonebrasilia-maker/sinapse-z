@@ -1805,6 +1805,26 @@ class TestRelatoESinonimos(unittest.TestCase):
         api = self._api()
         self.assertEqual(self._hits(api, "O cliente pagou R$ 95 no pix."), [])
 
+    def test_reservado_aberto_confere_com_o_selo_e_com_o_readme(self):
+        import hashlib
+        pasta = os.path.join(self.BASE, "avaliacao", "independente")
+        with open(os.path.join(pasta, "reservado.json"), "rb") as fh:
+            h = hashlib.sha256(fh.read()).hexdigest()
+        with open(os.path.join(pasta, "selo-reservado.json"), encoding="utf-8") as fh:
+            self.assertEqual(h, json.load(fh)["sha256_reservado"])
+        sys.path.insert(0, os.path.join(self.BASE, "avaliacao"))
+        import avaliar
+        r = avaliar.independente(os.path.join(pasta, "reservado.json"))
+        with open(os.path.join(self.BASE, "README.md"), encoding="utf-8") as fh:
+            readme = fh.read()
+        for rotulo, valor in {"Palavras próximas: regra certa em 1º": r["perguntas"]["primeiro"],
+                              "Outras palavras: regra certa entre os achados": r["parafrases"]["entre_os_achados"],
+                              "Conversa pessoal com palavras do trabalho que acionou": r["pessoais"]["acionou"],
+                              "Conversa casual que acionou": r["casuais"]["acionou"]}.items():
+            m = re.search(r"\| " + re.escape(rotulo) + r" \|[^|]+\|[^|]+\|[^|]+\| (\d+)/\d+ \|", readme)
+            self.assertTrue(m, rotulo)
+            self.assertEqual(int(m.group(1)), valor, rotulo)
+
     def test_casos_independentes_batem_com_o_readme(self):
         sys.path.insert(0, os.path.join(self.BASE, "avaliacao"))
         import avaliar
@@ -1817,7 +1837,7 @@ class TestRelatoESinonimos(unittest.TestCase):
                   "Conversa pessoal com palavras do trabalho que acionou": r["pessoais"]["acionou"],
                   "Conversa casual que acionou": r["casuais"]["acionou"]}
         for rotulo, valor in linhas.items():
-            m = re.search(r"\| " + re.escape(rotulo) + r" \| [^|]+ \| (\d+)/\d+ \|", readme)
+            m = re.search(r"\| " + re.escape(rotulo) + r" \|[^|]+\| (\d+)/\d+ \|", readme)
             self.assertTrue(m, rotulo)
             self.assertEqual(int(m.group(1)), valor, rotulo)
 

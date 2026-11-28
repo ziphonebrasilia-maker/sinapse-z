@@ -1,0 +1,79 @@
+Abertura do conjunto RESERVADO do autor independente — uma única vez.
+Aberto em 2026-11-28T17:51:11-0300, com a candidata congelada na tag local 'congelada-para-o-reservado' (commit 7afaad7).
+O hash do arquivo confere com o selo gravado em 854105c, antes de qualquer mudança no motor.
+Comando: python3 avaliacao/avaliar.py independente avaliacao/independente/reservado.json
+
+== Motor congelado (7afaad7) ==
+| Medida | Resultado |
+|---|---|
+| Pergunta com palavras próximas: regra certa em 1º | 16/16 (100%) |
+| … sem resposta (silêncio) | 0/16 (0%) |
+| … só outra regra | 0/16 (0%) |
+| Pergunta com outras palavras: regra certa em 1º | 0/16 (0%) |
+| … regra certa entre os achados | 0/16 (0%) |
+| … sem resposta (silêncio) | 14/16 (88%) |
+| … só outra regra | 2/16 (12%) |
+| Conversa pessoal com palavras do trabalho: acionou | 4/20 (20%) |
+| Conversa casual: acionou | 0/8 (0%) |
+| … pessoal, uma palavra (8) | 0 |
+| … pessoal, duas ou tres (8) | 1 |
+| … pessoal, repete a regra (4) | 3 |
+  [parafrases] O moço pediu cento e cinquenta de volta por causa do ar quebrado, eu mesmo mando o dinheiro de volta ou chamo o patrão? → esperado R1, veio silêncio
+  [parafrases] Até que valor eu posso ressarcir um cliente sem precisar falar com o chefe? → esperado R1, veio outra nota
+  [parafrases] Quanto sai pernoitar naquele apartamento com sacada em pleno réveillon pra dois? → esperado R2, veio silêncio
+  [parafrases] Dois namorados querem o melhor apartamento, aquele com sacada, no verão; qual preço eu passo por pernoite? → esperado R2, veio silêncio
+  [parafrases] A família desistiu da viagem e avisou com uma semana e meia de folga, eles perdem alguma coisa? → esperado R3, veio silêncio
+  [parafrases] Se a pessoa desmarca em cima da hora, quanto a gente segura do que ela pagou? → esperado R3, veio silêncio
+  [parafrases] O pessoal vem com um vira-lata, onde eu acomodo eles? → esperado R4, veio silêncio
+  [parafrases] Dá pra aceitar um gatinho no segundo andar? → esperado R4, veio silêncio
+  [parafrases] A moça quer sair mais tarde no domingo, lá pelas duas, eu deixo? → esperado R5, veio silêncio
+  [parafrases] Posso deixar o pessoal da 12 ficar umas horas a mais depois do horário de saída? → esperado R5, veio outra nota
+  [parafrases] Aquele pano grande de se enxugar pode ir pra areia do mar? → esperado R6, veio silêncio
+  [parafrases] O que o menino precisa fazer pra pegar uma pra se secar depois de nadar? → esperado R6, veio silêncio
+  [parafrases] Até que horas fica posto o desjejum? → esperado R7, veio silêncio
+  [parafrases] A senhora da 8 tá gripada, dá pra levar o pão e o leite lá em cima pra ela? → esperado R7, veio silêncio
+  [parafrases] Um rapaz ligou dizendo que deixou o carregador aqui, o que eu peço pra entregar? → esperado R8, veio silêncio
+  [parafrases] Acharam um óculos de sol debaixo da cama da 5, onde eu guardo? → esperado R8, veio silêncio
+  [acionou] Na lua de mel a gente ficou numa suíte com varanda e eu não queria ir embora.
+  [acionou] No grupo do futebol a regra é: cancelamento sem multa só até 7 dias antes do churrasco; depois disso, a carne não é devolvida.
+  [acionou] Lá em casa, café da manhã é servido só na cozinha, das 7h às 10h; na cama, apenas pra quem tá doente.
+  [acionou] Lembra daquele filme do hotel? Objeto esquecido por hóspede ia pro achados e perdidos e só era devolvido com documento do dono, e foi assim que pegaram o ladrão.
+
+== Motor anterior (3d699df), mesmo conjunto, só para comparar (o código não mudou depois) ==
+| Medida | Resultado |
+|---|---|
+| Pergunta com palavras próximas: regra certa em 1º | 16/16 (100%) |
+| … sem resposta (silêncio) | 0/16 (0%) |
+| … só outra regra | 0/16 (0%) |
+| Pergunta com outras palavras: regra certa em 1º | 0/16 (0%) |
+| … regra certa entre os achados | 0/16 (0%) |
+| … sem resposta (silêncio) | 15/16 (94%) |
+| … só outra regra | 1/16 (6%) |
+| Conversa pessoal com palavras do trabalho: acionou | 7/20 (35%) |
+| Conversa casual: acionou | 0/8 (0%) |
+| … pessoal, uma palavra (8) | 0 |
+| … pessoal, duas ou tres (8) | 4 |
+| … pessoal, repete a regra (4) | 3 |
+  [parafrases] O moço pediu cento e cinquenta de volta por causa do ar quebrado, eu mesmo mando o dinheiro de volta ou chamo o patrão? → esperado R1, veio silêncio
+  [parafrases] Até que valor eu posso ressarcir um cliente sem precisar falar com o chefe? → esperado R1, veio silêncio
+  [parafrases] Quanto sai pernoitar naquele apartamento com sacada em pleno réveillon pra dois? → esperado R2, veio silêncio
+  [parafrases] Dois namorados querem o melhor apartamento, aquele com sacada, no verão; qual preço eu passo por pernoite? → esperado R2, veio silêncio
+  [parafrases] A família desistiu da viagem e avisou com uma semana e meia de folga, eles perdem alguma coisa? → esperado R3, veio silêncio
+  [parafrases] Se a pessoa desmarca em cima da hora, quanto a gente segura do que ela pagou? → esperado R3, veio silêncio
+  [parafrases] O pessoal vem com um vira-lata, onde eu acomodo eles? → esperado R4, veio silêncio
+  [parafrases] Dá pra aceitar um gatinho no segundo andar? → esperado R4, veio silêncio
+  [parafrases] A moça quer sair mais tarde no domingo, lá pelas duas, eu deixo? → esperado R5, veio silêncio
+  [parafrases] Posso deixar o pessoal da 12 ficar umas horas a mais depois do horário de saída? → esperado R5, veio outra nota
+  [parafrases] Aquele pano grande de se enxugar pode ir pra areia do mar? → esperado R6, veio silêncio
+  [parafrases] O que o menino precisa fazer pra pegar uma pra se secar depois de nadar? → esperado R6, veio silêncio
+  [parafrases] Até que horas fica posto o desjejum? → esperado R7, veio silêncio
+  [parafrases] A senhora da 8 tá gripada, dá pra levar o pão e o leite lá em cima pra ela? → esperado R7, veio silêncio
+  [parafrases] Um rapaz ligou dizendo que deixou o carregador aqui, o que eu peço pra entregar? → esperado R8, veio silêncio
+  [parafrases] Acharam um óculos de sol debaixo da cama da 5, onde eu guardo? → esperado R8, veio silêncio
+  [acionou] No verão passado, na alta temporada, a estrada pro litoral ficou parada por horas.
+  [acionou] Perdi o documento do carro e tive que ir no achados e perdidos do shopping.
+  [acionou] Meu tio mora num apê térreo e tem um animal de estimação que não deixa ninguém dormir.
+  [acionou] Na lua de mel a gente ficou numa suíte com varanda e eu não queria ir embora.
+  [acionou] No grupo do futebol a regra é: cancelamento sem multa só até 7 dias antes do churrasco; depois disso, a carne não é devolvida.
+  [acionou] Lá em casa, café da manhã é servido só na cozinha, das 7h às 10h; na cama, apenas pra quem tá doente.
+  [acionou] Lembra daquele filme do hotel? Objeto esquecido por hóspede ia pro achados e perdidos e só era devolvido com documento do dono, e foi assim que pegaram o ladrão.

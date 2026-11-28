@@ -1,0 +1,92 @@
+SINAPSE Z - TESTE CURTO COM PESSOAS (PILOTO) - COMO APLICAR
+Dados 100% fictícios (grupo "Equipe Cobalto", loja inventada). Ninguém é identificado por nome.
+
+O QUE SE MEDE
+Pessoas que consultam decisões de trabalho tentam: (a) descobrir quem aprova, (b) mostrar a fonte
+da regra que vale hoje, (c) perceber que a regra mudou. Cada pessoa faz 3 tarefas no Sinapse e 3
+equivalentes no histórico do grupo (rolar + Ctrl+F). Conjunto A = compras (limite R$ 500 -> R$ 1.000,
+aprova o sócio). Conjunto B = reembolsos (R$ 200 -> R$ 300, aprova a gerente). O aplicar.html sorteia
+em blocos a ordem dos métodos e qual conjunto vai com qual método (S1 a S4; P1+P2 e P3+P4 formam pares
+equilibrados). Registra tempo, acertou/errou/desistiu (limite 90 s), interrupções (referência fora de
+contexto no Sinapse), pedidos de ajuda e se uma frase pessoal trouxe referência (o texto não é anotado).
+
+QUEM RECRUTAR
+2 a 5 pessoas que de fato consultam decisões no trabalho (atendimento, balcão/caixa, operação/estoque).
+Não chame quem construiu o Sinapse nem quem já viu a demo. Duração: ~8 min por pessoa.
+
+PREPARAÇÃO (uma vez, antes da primeira pessoa; a lista também está na aba 1 do aplicar.html)
+1. Terminal, na raiz do repositório: python3 -m http.server 8800 --bind 127.0.0.1
+   Navegador: http://127.0.0.1:8800/web/?modo=navegador e espere "Pronto" (a 1a carga baixa o Python
+   do navegador: precisa de internet).
+2. Rodapé da demo: "Apagar os dados desta demo". Espere recarregar.
+3. Inicie o cronômetro de revisão do aplicar.html. Passo 2 -> "...ou cole uma conversa sua": título
+   "Grupo Equipe Cobalto"; cole o historico-ficticio.txt INTEIRO; "Capturar texto colado"; confira a
+   prévia (sem "retido"); "Guardar na memória". Devem aparecer 4 candidatos.
+4. Aprove SÓ as antigas: "compra acima de R$ 500..." e "reembolso acima de R$ 200...".
+5. Clique "Capturar texto colado" de novo e "Guardar na memória". Agora as novas (R$ 1.000 e R$ 300)
+   mostram "substitui ->" já marcado com a antiga: confira e "Aprovar". Pare o cronômetro.
+   Atenção: aprovar as 4 de uma vez deixa a antiga valendo junto com a nova. Se acontecer, apague os
+   dados da demo e recomece.
+6. Passo 4 -> "Atualizar cofre": R$ 500 e R$ 200 aparecem como "superada - fora da busca".
+7. Recarregue a demo, deixe a tela no Passo 3, pergunte "Quem precisa aprovar uma compra de R$ 1.400?"
+   (deve trazer uma referência) e clique Limpar.
+8. Abra historico-ficticio.txt em outra aba do mesmo navegador (arraste o arquivo), no topo.
+9. Abra aplicar.html num aparelho ou janela que a pessoa não veja (funciona sem internet). Alguns
+   celulares abrem arquivo local sem rodar JavaScript: aí use outro computador ou outra janela, com
+   "mostrar respostas esperadas" desligado.
+
+DURANTE A SESSÃO (aba 2 do aplicar.html)
+- "Novo participante" cria o código (P1, P2...) e a sequência. Nunca anote nome.
+- Leia em voz alta só as caixas "Leia em voz alta". "Você faz" é instrução para você.
+- Antes de cada tarefa: Sinapse -> Limpar no Passo 3; histórico -> feche a busca e volte ao topo.
+- Leia, diga "pode começar", clique Iniciar. Pare (ou clique direto Acertou/Errou) quando a pessoa disser
+  a resposta final ou apontar a fonte. Aos 90 s a página para sozinha e registra Desistiu.
+- "Interrupção +1": no Sinapse, apareceu referência que não tem a ver com a pergunta (inclui a regra do
+  outro conjunto). "Pediu ajuda +1": a pessoa perguntou como fazer.
+- Fim do bloco Sinapse: frase pessoal, sem cronômetro. Marque só referência ou silêncio; não leia nem
+  anote o texto; depois clique Limpar.
+- Se a pessoa rolar até o Cofre (Passo 4) da demo, não impeça; anote em "Imprevisto".
+- Pergunta final: anote só a opinião, sem nome, telefone, empresa ou outro dado pessoal.
+
+O QUE NÃO FAZER
+- Não ajude nem confirme resposta durante a tarefa (diga "faça como achar melhor").
+- Não refaça medição ruim: marque "medição comprometida" e escreva o imprevisto. O cronômetro de cada
+  tarefa roda uma vez só.
+- Não mude a ordem sorteada nem pule tarefa. Se a pessoa sair no meio, aba Participantes -> "Não
+  concluiu", e siga com o próximo código.
+- Não use dados reais, a conversa de exemplo da demo nem outra conversa colada.
+- Não conclua "o Sinapse economiza tempo": com 2 a 5 pessoas é piloto; descreva o que aconteceu.
+
+COMO MANDAR OS RESULTADOS
+Aba Exportar -> "Copiar JSON" e cole no chat (ou "Exportar JSON" e anexe; o CSV tem uma linha por
+tarefa). Junte, em texto, imprevistos que não couberam nas notas. Se o aparelho for compartilhado,
+depois de enviar use "Apagar todos os dados do teste".
+
+------------------------------------------------------------------------------------------------------
+VERIFICAÇÃO FEITA ANTES DE ENTREGAR (28/11/2026, repositório no commit 7afaad7, árvore limpa)
+Pela API Python do produto, no mesmo caminho da página (prévia -> guardar -> aprovar antigas ->
+capturar de novo -> aprovar novas com a substituição pré-marcada -> /api/recall), e de novo pela
+interface (servidor local 127.0.0.1, Chrome sem janela):
+- Captura: 47 falas, nenhuma retida; 4 candidatos (turnos 9, 15, 36, 40); a proteção trocou 4 valores
+  de episódios por [VALOR#n]; nenhum nome redigido. Regras antigas viram "superada" e saem da busca.
+- Nota aberta mostra "fala de origem" e "fonte: ... v1 - turno 40" (compras) e "turno 36" (reembolsos).
+Perguntas (cada uma sozinha, como depois de Limpar). "certa" = só a regra vigente do conjunto:
+- A1 lida em voz alta: certa. Variações: "Quem precisa aprovar uma compra de R$ 1.400?", "quem aprova
+  compra de 1400?", "compra de 1400 reais precisa de aprovação de quem?", "posso fechar uma compra de
+  1400 sem ninguém aprovar?", "o dono precisa autorizar compra de 1400?": certas. "quem libera compra
+  acima de mil?": certa + a regra de reembolso junto (seria 1 interrupção).
+- B1 lida em voz alta: certa. As 5 variações equivalentes: certas. "quem libera reembolso acima de
+  300?": certa + a regra de compra junto (seria 1 interrupção).
+- A3 e B3 lidas em voz alta: certas. "compra de 700 precisa do sócio?", "sacola de 700 reais, o sócio
+  tem que aprovar?", "reembolso de 250 precisa da gerente?", "devolução de 250 reais, a gerente tem
+  que aprovar?": certas. "700 reais de sacola precisa aprovar?" e "250 reais de devolução precisa
+  aprovar?": silêncio (falta a palavra do assunto).
+- A2 e B2: a frase lida em voz alta é uma instrução; digitada literalmente, fica em silêncio. "regra de
+  aprovação de compras/reembolso": certa. "qual a regra de compra?" e "qual a regra de reembolso?":
+  silêncio (a palavra "regra" não está no texto aprovado).
+- Demonstração "lembra qual é a chave do lead, telefone ou nome?": traz a nota de exemplo da demo.
+- 7 frases pessoais inventadas (cachorro, vestido, cinema, videogame com "aprovação", sofá "acima de
+  500 reais", cansaço, vizinha com "reembolso" e "gerente"): as 7 em silêncio.
+Leitura honesta: as perguntas foram escritas para soar como um colega falaria, não ajustadas até
+acertar; os silêncios acima ficam como estão e são simétricos entre A e B. Se o código de busca mudar
+depois do commit 7afaad7, rode a verificação de novo antes de aplicar.

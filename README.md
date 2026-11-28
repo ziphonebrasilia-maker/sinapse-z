@@ -41,7 +41,7 @@ as palavras em comum); o conteúdo só abre se você clicar.
 python3 server.py          # abre http://127.0.0.1:8770  (interface web, só memória)
 python3 server.py --state estado.json   # idem, com as aprovações sobrevivendo ao reinício
 python3 demo.py            # roda o arco completo no terminal (sem navegador)
-python3 -m unittest discover -s tests -v    # 162 testes
+python3 -m unittest discover -s tests -v    # 163 testes
 python3 avaliacao/avaliar.py               # números medidos (ver abaixo)
 ```
 
@@ -143,20 +143,24 @@ perguntas com palavras próximas, 16 com **outras palavras**, 20 frases pessoais
 trabalho e 8 casuais, com as respostas definidas antes. O de **desenvolvimento** (uma
 confeitaria, `avaliacao/independente/desenvolvimento.json`) é o único usado para ajustar. O
 **reservado** ficou selado fora do repositório; o hash dele foi gravado no commit `854105c`,
-antes de qualquer mudança no motor, e ele é aberto uma única vez, com a versão congelada.
+antes de qualquer mudança no motor, e ele foi aberto **uma única vez**, com a versão congelada
+(`avaliacao/independente/resultado-reservado.txt`; o arquivo confere com o hash).
 
-| Confeitaria (desenvolvimento) | Antes | Agora |
-|---|---|---|
-| Palavras próximas: regra certa em 1º | 14/16 | 14/16 |
-| Outras palavras: regra certa em 1º | 0/16 | 2/16 |
-| Outras palavras: regra certa entre os achados | 0/16 | 3/16 |
-| Conversa pessoal com palavras do trabalho que acionou | 6/20 | 2/20 |
-| Conversa casual que acionou | 0/8 | 0/8 |
+| Medida | Desenvolvimento — antes | Desenvolvimento — agora | **Reservado, às cegas — antes** | **Reservado, às cegas — agora** |
+|---|---|---|---|---|
+| Palavras próximas: regra certa em 1º | 14/16 | 14/16 | 16/16 | 16/16 |
+| Outras palavras: regra certa em 1º | 0/16 | 2/16 | 0/16 | 0/16 |
+| Outras palavras: regra certa entre os achados | 0/16 | 3/16 | 0/16 | 0/16 |
+| Outras palavras: trouxe só outra regra | 3/16 | 3/16 | 1/16 | 2/16 |
+| Conversa pessoal com palavras do trabalho que acionou | 6/20 | 2/20 | 7/20 | 4/20 |
+| Conversa casual que acionou | 0/8 | 0/8 | 0/8 | 0/8 |
 
-O ganho em **outras palavras é pequeno**: a maioria pede saber que *coxinha* é *salgado* ou que
-*cobertura em barra* é *chocolate* — conhecimento de mundo que uma tabela de sinônimos do dia a
-dia não traz (e que ela não tenta trazer, por princípio). As duas frases pessoais que ainda
-acionam repetem quase a regra inteira.
+O que o reservado mostra: a **regra do relato generalizou** (conversa pessoal que aciona caiu de
+7 para 4 em 20, sem perder nenhuma pergunta direta); a **tabela de sinônimos não**: com outras
+palavras, o reservado seguiu em 0/16, e uma paráfrase passou a trazer a regra errada. A maioria
+das paráfrases pede saber que *coxinha* é *salgado* ou que *cobertura em barra* é *chocolate* —
+conhecimento de mundo que uma tabela do dia a dia não traz (nem tenta, por princípio). As frases
+pessoais que ainda acionam repetem quase a regra inteira num contexto pessoal.
 
 Antes das correções de 28/11 (commit `32aadca`), o conjunto reservado dava 15/16 (94%)
 nas perguntas, 5/6 nos nomes com sinal e 1/2 nos valores de regra. As correções seguintes
@@ -167,6 +171,13 @@ e a lista de profissões inclui *veterinário*, palavra de um caso dele. Então 
 definitiva. Na lavanderia, uma pergunta fica em silêncio — ela tem duas regras possíveis (*tênis ×
 máquina*) — e em *roupa abandonada* a regra certa aparece, mas não em 1º. Nenhuma pergunta traz só a regra errada. A proteção é
 medida frase a frase (`scrub`); a busca, pelo mesmo caminho da página, sem cliques.
+
+**Teste com pessoas (pronto, ainda não aplicado).** `avaliacao/piloto/` traz um teste curto para
+quem consulta decisões de trabalho: descobrir quem aprova uma compra, achar a fonte da regra e
+perceber que ela mudou, comparando o Sinapse com a busca no histórico de um grupo fictício, com
+ordem e conjunto contrabalançados. A página `aplicar.html` cronometra e registra acertos, erros,
+interrupções e pedidos de ajuda, sem nenhum dado pessoal. Enquanto ele não for aplicado, este
+README não afirma economia de tempo.
 
 ---
 
