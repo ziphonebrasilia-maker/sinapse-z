@@ -219,7 +219,39 @@ def consultar(prompt, notes, cfg=None, anterior=None):
         if r2["hits"]:
             r2["continuacao"] = True
             return r2
+    elif not r["hits"] and anterior:
+        novas = _continuacao_com_palavra(prompt)
+        if novas:
+            # "Qual o limite da mixagem?" → "E quantas escutas mesmo?": a palavra nova só
+            # vale como continuação se estiver NA MESMA regra que o assunto anterior acha
+            junto = str(anterior) + " " + str(prompt)
+            r2 = _consultar_radicais(junto, notes, cfg)
+            r2["hits"] = [h for h in r2["hits"] if all(t in h["termos"] for t in novas)
+                          and len(h["termos"]) > len(novas)]
+            if r2["hits"]:
+                for k in ("tema", "comuns", "conversa"):
+                    r2[k] = _vitrine(junto, r2[k])
+                for h in r2["hits"]:
+                    h["termos"] = _vitrine(junto, h["termos"])
+                r2["continuacao"] = True
+                r2["motivo"] = "ok"
+                return r2
     return r
+
+
+def _continuacao_com_palavra(prompt):
+    """'E quantas escutas mesmo?' — pergunta que RETOMA ('e …', 'mesmo', 'qual era') com uma
+    ou duas palavras de assunto próprias. Devolve essas palavras (radicais) ou []. Conversa
+    pessoal, cumprimento e pergunta sobre a pessoa nunca retomam."""
+    f = deacc(prompt or "").strip()
+    if "?" not in f or _CUMPRIMENTO.search(f) or _PESSOAL.search(f) or _VIDA_PESSOAL.search(f):
+        return []
+    if not (_INTERROGA.search(f) and (f.startswith("e ") or _ANAFORA.search(f))):
+        return []
+    _, proprios = separar(f)
+    props = {_canon(p, _stem(p)) for p in _PROPRIEDADES}
+    novas = [t for t in proprios if t not in props]
+    return novas if 1 <= len(novas) <= 2 else []
 
 
 def _vitrine(ps, stems):
@@ -243,8 +275,23 @@ def _consultar(prompt, notes, cfg=None):
     return r
 
 
+# Vida pessoal: "minha mãe trocou de telefone", "fila da padaria", "meu sócio no futebol".
+# Por palavras, isso tem a forma de uma pergunta de trabalho; quando a mensagem traz
+# esses sinais, a busca exige UM termo de assunto a mais em comum com a regra.
+_VIDA_PESSOAL = re.compile(
+    r'\b(minha|meu|minhas|meus)\s+(mae|pai|irma|irmao|sogra|sogro|filha|filho|filhos|filhas|'
+    r'esposa|marido|namorada|namorado|amiga|amigo|amigas|amigos|avo|tia|tio|prima|primo|sobrinha|'
+    r'sobrinho|vizinha|vizinho|cachorro|cachorra|gato|gata|casa|apartamento|carro|time|clube|'
+    r'academia|ferias|aniversario|familia|crianca|criancas|bebe)\b'
+    r'|\b(no|na|do|da|pro|pra|ao)\s+(mercado|padaria|restaurante|academia|clube|bairro|igreja|'
+    r'escola|faculdade|shopping|praia|cinema|churrasco|festa|parque|condominio|futebol|show)\b'
+    r'|\b(fim de semana|black friday|churrasco|ferias)\b')
+
+
 def _consultar_radicais(prompt, notes, cfg=None):
     cfg = {**DEFAULT_CFG, **(cfg or {})}
+    if _VIDA_PESSOAL.search(deacc(prompt or "")):
+        cfg = {**cfg, "min_termos": cfg["min_termos"] + 1}
     notes = [n for n in notes if n.get("classe") != "SUPERADA"]   # só o que está vigente
     ps = (prompt or "").strip()
     conversa, ts = separar(ps, cfg)

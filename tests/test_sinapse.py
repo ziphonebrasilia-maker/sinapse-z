@@ -1467,6 +1467,149 @@ class TestDuasAbas(unittest.TestCase):
         self.assertIn('window.addEventListener("storage"', js)
 
 
+class TestPenteFinoIndependente(unittest.TestCase):
+    """Achados de um pente fino independente sobre 61cd12c: nomes, segredos, contatos,
+    valores, conversa pessoal e a página (sem banco, recarga, continuação, colisão)."""
+
+    BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    def _limpo(self, frase, *proibidos):
+        out = S.scrub(frase)[0]
+        for p in proibidos:
+            self.assertNotIn(p, out, (frase, out))
+        self.assertEqual(S.scrub(out)[0], out, ("idempotência", frase))    # a prévia é o gravado
+        return out
+
+    def test_nomes_com_sinal_que_escapavam(self):
+        self._limpo("Joana, Carla e Bia pediram folga no sábado.", "Joana", "Carla", "Bia")
+        self._limpo("A Joana também não aprovou o desconto.", "Joana")          # dois advérbios
+        self._limpo("Celina, nossa atendente, cuida do caixa.", "Celina")       # aposição c/ possessivo
+        self._limpo("Heloísa, atendente da tarde, fecha a loja.", "Heloísa")    # aposição sem artigo
+        self._limpo("João D'Ávila pediu a segunda via.", "João", "Ávila")      # sobrenome com D'
+        self._limpo("A cliente Maria D'Almeida reclamou do prazo.", "Almeida")
+        self._limpo("Paguei ontem à fornecedora Maximiliana Albuquerque Figueiredo de Souza.",
+                    "Maximiliana", "Souza")
+        self._limpo("O salário da Joana é R$ 4.200.", "Joana", "4.200")
+
+    def test_nome_conhecido_em_minusculas_em_outro_turno(self):
+        st = Store()
+        prev = st.previa({"por_titulo": True, "title": "Atendimento", "messages": [
+            {"role": "user", "text": "A cliente Joana Prado pediu troca."},
+            {"role": "user", "text": "a joana prado volta amanhã."}]})
+        self.assertNotIn("joana prado", prev["messages"][1]["text"].lower())
+
+    def test_segredos_contatos_e_documentos(self):
+        self._limpo("A senha do cofre: 4321.", "4321")
+        self._limpo("A senha nova é abc123.", "abc123")
+        self._limpo("O PIN 4321 abre o cofre.", "4321")
+        for f in ("Meu celular é 99888 7777, pode ligar.", "Celular: 998887777.",
+                  "Fone 61.99888.7777 da cliente.", "Whats 99888 7777"):
+            self.assertNotIn("7777", self._limpo(f), f)
+        self._limpo("Identidade 2345678 SSP/DF.", "2345678")
+        self.assertIn("[CARTAO#1] validade", self._limpo("Cartão 4111 1111 1111 1111 validade 12/29.", "4111"))
+
+    def test_lugar_nao_vira_pessoa_nem_retem(self):
+        for f in ("Brasília recebe a feira em março.", "Fomos para a Serra no feriado."):
+            out, info = S.scrub(f)
+            self.assertEqual(out, f)
+            self.assertFalse(info["held"], f)
+
+    def test_valor_limite_depois_so_com_construcao_explicita(self):
+        self.assertIn("R$ 500", self._limpo("R$ 500 é o limite para compras sem o sócio."))
+        self.assertIn("R$ 300", self._limpo("Compras de R$ 300 para cima precisam do sócio."))
+        # pagamento seguido de "até"/"acima" continua sendo pagamento (regressão pega no pente fino)
+        self._limpo("Mandei um Pix de R$ 350 para a Joana, acima do combinado.", "350")
+        self._limpo("Eu pago R$ 1.200 de aluguel até o dia 10.", "1.200")
+        self._limpo("Fiz um pix de R$ 47 até as 18h.", "R$ 47")
+
+    def test_caucao_e_multa_de_regra_ficam_e_o_pagamento_delas_some(self):
+        # voto 61cd12c: "exige estojo rígido e caução de R$ 180" perdia justamente o que cobrar
+        self.assertIn("R$ 180", self._limpo("Regra: o empréstimo de contrabaixo exige estojo rígido e caução de R$ 180."))
+        self.assertIn("R$ 180", self._limpo("A caução obrigatória é de R$ 180."))
+        self.assertIn("R$ 20", self._limpo("A multa por atraso é R$ 20 por dia."))
+        self._limpo("Ontem paguei a caução de R$ 180 do contrabaixo.", "180")    # despesa individual
+        self._limpo("O cliente pagou multa de R$ 20.", "R$ 20")
+        self._limpo("Recebi a caução de R$ 180.", "180")
+
+    def test_retomada_com_palavra_nova_so_se_a_palavra_esta_na_mesma_regra(self):
+        # voto 61cd12c (G06): "E quantas escutas mesmo?" depois de perguntar o limite da mixagem
+        from sinapse.api import Api
+        api = Api(Store(), self.BASE)
+        _, cap = api.post("/api/capture", {"por_titulo": True, "title": "Estúdio", "messages": [
+            {"role": "user", "text": "Regra: para mixagem de vinhetas acima de R$ 640 faça duas escutas."}]})
+        it = cap["items"][0]
+        api.post("/api/approve", {"source_id": cap["source_id"], "version": cap["version"],
+                                  "item_id": it["id"], "text": it["text"], "substitui": []})
+        ant = "Qual o limite para a mixagem de vinhetas?"
+        _, r = api.post("/api/recall", {"prompt": "E quantas escutas mesmo?", "anterior": ant})
+        self.assertEqual(len(r["hits"]), 1)
+        self.assertTrue(r["continuacao"])
+        for casual in ("E a novela, qual era mesmo?", "E quantas cervejas mesmo?",
+                       "E o lead singer, quem era mesmo?", "E a festa, mesmo?"):
+            _, r = api.post("/api/recall", {"prompt": casual, "anterior": ant})
+            self.assertEqual(r["hits"], [], casual)
+
+    def test_conversa_pessoal_com_palavras_do_trabalho_fica_em_silencio(self):
+        sys.path.insert(0, os.path.join(self.BASE, "avaliacao"))
+        import avaliar
+        r = avaliar.casuais_reservadas()
+        self.assertEqual(r["silencio"], r["n"], r["ruido"])
+        with open(os.path.join(self.BASE, "README.md"), encoding="utf-8") as fh:
+            self.assertIn("%d/%d (100%%)" % (r["silencio"], r["n"]), fh.read())
+        # a marca de vida pessoal pede um termo a mais — não cala a pergunta de trabalho
+        notas = [{"id": "X", "classe": "CONSOLIDADO", "titulo": "Compras", "estado": "consolidado",
+                  "corpo": "compras acima de R$ 500 precisam da aprovação do sócio", "data": "", "fonte": "f"}]
+        self.assertEqual([h["id"] for h in recall.consultar(
+            "Minha mãe perguntou: quem aprova compra acima de R$ 500?", notas)["hits"]], ["X"])
+        self.assertEqual(recall.consultar("Minha mãe fez uma compra no mercado.", notas)["hits"], [])
+
+    def test_pagina_sem_banco_avisa_e_guarda_no_armazenamento_simples(self):
+        with open(os.path.join(self.BASE, "web", "app.js"), encoding="utf-8") as fh:
+            js = fh.read()
+        self.assertIn('let PERSISTENCIA = "banco";', js)
+        self.assertIn("function naMemoriaSimples(py, fn)", js)
+        self.assertIn('if (PERSISTENCIA !== "banco") return naMemoriaSimples(py, fn);', js)
+        # o aviso vai na própria barra de status e nenhuma outra mensagem ("Pronto"…) o apaga
+        self.assertIn("const extra = avisoPersistencia();", js)
+        self.assertIn('mostrarPersistencia();\n  return {py, API', js)
+        # e aparece na HORA de guardar e de aprovar, e no retorno do cartão
+        self.assertIn("box.append(avisoSessao(), row, st);", js)
+        self.assertIn("card.append(avisoSessao(), box, st);", js)
+        self.assertIn("ressalvaSalvar()", js)
+        self.assertIn("outraAbaMudou(atual === null)", js)                 # outra aba APAGOU: diz isso
+        # banco falhou no meio da sessão: a próxima abertura traz de volta o que ficou só no simples
+        self.assertIn('const CHAVE_MODO = "sinapse-demo-modo-simples";', js)
+        self.assertIn('if (legado === null) loja.delete("estado"); else loja.put(legado, "estado");', js)
+
+    def test_pagina_espelho_depois_de_gravar_e_aviso_de_outra_aba_conferido(self):
+        with open(os.path.join(self.BASE, "web", "app.js"), encoding="utf-8") as fh:
+            js = fh.read()
+        self.assertIn("if (!erro && depois !== atual) espelhar(depois);", js)
+        self.assertNotIn("espelhar(depois);                            // na ordem", js)
+        self.assertIn("if (legado !== valor) espelhar(valor);", js)        # recarga: o banco manda
+        self.assertIn("conferirOutraAba(ev)", js)
+        self.assertIn("if (valor !== ESTADO_SALVO) outraAbaMudou(valor === null);", js)
+
+    def test_pagina_apagar_pede_confirmacao_e_so_recarrega_se_apagou(self):
+        with open(os.path.join(self.BASE, "web", "app.js"), encoding="utf-8") as fh:
+            js = fh.read()
+        bloco = js[js.index('zerar.addEventListener("click"'):js.index("function esc(")]
+        self.assertIn("if (!confirm(", bloco)
+        self.assertNotIn("tx.oncomplete = tx.onabort = tx.onerror = ok", bloco)
+        self.assertIn("nada foi apagado", bloco)
+
+    def test_pagina_previa_destino_colisao_continuacao_e_nota_superada(self):
+        with open(os.path.join(self.BASE, "web", "app.js"), encoding="utf-8") as fh:
+            js = fh.read()
+        self.assertIn("(mesmo se você mudar o título)", js)                 # exemplo: não é por título
+        self.assertIn("fica igual ao de uma conversa já guardada", js)      # colisão após a proteção
+        self.assertIn("como foi guardada (já protegida)", js)               # continuação parte do gravado
+        self.assertIn("foi substituída depois desta busca", js)             # achado antigo aberto
+        inval = js[js.index("function invalidarPrevia"):js.index("function renderPrevia")]
+        self.assertIn("fecharPrevia();", inval)                             # sem recálculo órfão
+        self.assertIn("if (!fechada && a === assinatura())", js)
+
+
 class TestAvaliacaoMedida(unittest.TestCase):
     """Os números do README saem do script de avaliação — nada digitado à mão."""
 

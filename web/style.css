@@ -126,6 +126,7 @@ button.primary:hover{filter:brightness(1.07)}
 .note-open summary:hover{color:var(--gold)}
 .note-open .note-body{margin:6px 0 4px;padding:8px 10px;background:#121216;border:1px solid var(--line);border-radius:6px;font-size:13px;white-space:pre-wrap}
 .note-open .note-src{color:var(--muted);font-size:11.5px}
+.note-open .note-sup:empty{display:none}
 footer{max-width:860px;margin:0 auto;padding:0 18px 34px;color:var(--silence);font-size:12px}
 .previa textarea.retido,.previa input.retido{border-color:var(--warn);box-shadow:0 0 0 1px var(--warn)}
 .previa .destino{margin-top:6px;color:var(--ink)}

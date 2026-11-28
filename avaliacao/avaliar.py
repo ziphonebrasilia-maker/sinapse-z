@@ -3,6 +3,7 @@
 
     python3 avaliacao/avaliar.py               # conjunto de desenvolvimento (lavanderia)
     python3 avaliacao/avaliar.py reservados    # conjunto reservado (pet shop) — ver a ressalva no README
+    python3 avaliacao/avaliar.py casuais       # conversa pessoal com palavras do trabalho (reservado)
     python3 avaliacao/avaliar.py --json        # números em JSON
 
 Passa pelo MESMO caminho da demo (sinapse/api.py): captura cada regra, aprova o
@@ -114,6 +115,25 @@ def avaliar(conjunto="desenvolvimento"):
             "antes_e_depois": evitado, "protecao": protecao, "regras_intactas": regras_intactas}
 
 
+def casuais_reservadas():
+    """Silêncio em conversa PESSOAL que usa palavras do trabalho (compra, telefone, fila,
+    aprovação…), com TODAS as regras das conversas de exemplo aprovadas — o cenário mais
+    propenso a ruído. Conjunto congelado no git antes do ajuste (avaliacao/casuais_reservadas.json)."""
+    with open(os.path.join(RAIZ, "fixtures", "conversas.json"), encoding="utf-8") as fh:
+        conversas = json.load(fh)["conversas"]
+    api = Api(Store(), RAIZ)
+    for c in conversas:
+        _, cap = api.post("/api/capture", c)
+        for it in cap["items"]:
+            if it["kind"] in ("decisao", "regra"):
+                api.post("/api/approve", {"source_id": cap["source_id"], "version": cap["version"],
+                                          "item_id": it["id"], "text": it["text"], "substitui": []})
+    with open(os.path.join(RAIZ, "avaliacao", "casuais_reservadas.json"), encoding="utf-8") as fh:
+        frases = json.load(fh)["frases"]
+    ruido = [f for f in frases if api.post("/api/recall", {"prompt": f})[1]["hits"]]
+    return {"n": len(frases), "silencio": len(frases) - len(ruido), "ruido": ruido}
+
+
 def _pct(a, b):
     return "%d/%d (%d%%)" % (a, b, round(100.0 * a / b)) if b else "0/0"
 
@@ -137,6 +157,13 @@ def tabela(r):
 
 
 if __name__ == "__main__":
+    if "casuais" in sys.argv:
+        r = casuais_reservadas()
+        print("| Conversa pessoal com palavras do trabalho fica em silêncio (reservado) | %s |"
+              % _pct(r["silencio"], r["n"]))
+        for f in r["ruido"]:
+            print("  [disparou]", f)
+        sys.exit(0)
     res = avaliar("reservados" if "reservados" in sys.argv else "desenvolvimento")
     if "--json" in sys.argv:
         print(json.dumps(res, ensure_ascii=False, indent=1))

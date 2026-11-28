@@ -38,7 +38,7 @@ turno). Na despedida, silêncio de novo.
 python3 server.py          # abre http://127.0.0.1:8770  (interface web, só memória)
 python3 server.py --state estado.json   # idem, com as aprovações sobrevivendo ao reinício
 python3 demo.py            # roda o arco completo no terminal (sem navegador)
-python3 -m unittest discover -s tests -v    # 136 testes
+python3 -m unittest discover -s tests -v    # 148 testes
 python3 avaliacao/avaliar.py               # números medidos (ver abaixo)
 ```
 
@@ -86,6 +86,7 @@ online só baixa a própria página e o Python do navegador, do CDN do Pyodide.)
 ```bash
 python3 avaliacao/avaliar.py               # lavanderia fictícia (conjunto de desenvolvimento)
 python3 avaliacao/avaliar.py reservados    # pet shop fictício (conjunto reservado)
+python3 avaliacao/avaliar.py casuais       # conversa pessoal com palavras do trabalho (reservado)
 ```
 
 Dois domínios que a demo **não** usa, com regras, perguntas, conversa casual e frases para
@@ -109,6 +110,15 @@ como saírem — inclusive os zeros dos limites declarados.
 | Proteção · documento e contato | 8/8 (100%) | 4/4 (100%) |
 | Proteção · infraestrutura | 2/2 (100%) | — |
 
+**Conversa pessoal que usa palavras do trabalho** (*minha irmã comprou um telefone novo*, *a
+fila da padaria*, *a reunião de condomínio aprovou a pintura*), com **todas** as regras das
+conversas de exemplo aprovadas — o cenário mais propenso a ruído: a memória fica em silêncio
+em **30/30 (100%)**. Esse conjunto foi escrito e congelado no commit `0e6de61` **antes** do
+ajuste que ele mede (marcas de vida pessoal — *minha mãe*, *no mercado*, *fim de semana* —
+pedem um termo a mais em comum para a busca disparar); antes do ajuste, dava 28/30. O ajuste
+nasceu de outra lista, de uma revisão independente, que ainda tem 2 frases que disparam
+(*anúncio pago*, *lead singer da banda*): o silêncio em conversa pessoal é medido, não garantido.
+
 Antes das correções de 28/11 (commit `32aadca`), o conjunto reservado dava 15/16 (94%)
 nas perguntas, 5/6 nos nomes com sinal e 1/2 nos valores de regra. As correções seguintes
 vieram da lavanderia e de uma revisão independente (radicais das palavras, preço de tabela,
@@ -129,8 +139,10 @@ medida frase a frase (`scrub`); a busca, pelo mesmo caminho da página, sem cliq
   captura mostra uma **prévia** do título e das falas protegidos antes de gravar qualquer
   coisa — se você não corrigir ali, o nome é gravado.
 - **Busca por palavras, mensagem a mensagem.** Uma paráfrase com vocabulário bem diferente da
-  regra pode não achar; perguntas de continuação (*"e qual era a cor mesmo?"*) usam o assunto
-  da pergunta anterior.
+  regra pode não achar; perguntas de continuação (*"e qual era a cor mesmo?"*, *"e quantas
+  escutas mesmo?"*) usam o assunto da pergunta anterior — a palavra nova precisa estar na mesma
+  regra; ainda assim, uma retomada casual com palavra do trabalho pode trazer uma regra (*"E
+  o anúncio da TV, qual era mesmo?"* logo depois de falar de leads traz a do anúncio).
 - **Propostas por regra fixa.** Viram candidatas as linhas com *Decisão:/Regra:* e frases como
   *"ficou combinado que…"*, *"a regra é…"*, *"decidimos…"*. Outras formas pedem o rótulo.
 - **Demo:** dados fictícios, aprovação sem login, um usuário por navegador (várias abas do mesmo

@@ -7,8 +7,12 @@
 const H = {"Content-Type": "application/json", "X-Sinapse-Lab": "local-demo"};
 const PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js";
 const CHAVE_ESTADO = "sinapse-demo-estado-v1";   // espelho no localStorage (e onde a versão antiga guardava)
+const CHAVE_MODO = "sinapse-demo-modo-simples";  // marca: houve gravação SÓ no localStorage (o banco ficou para trás)
 let ESTADO_SALVO = null;   // o estado (texto JSON) que o Python DESTA aba carregou por último
 let BANCO = null;          // IndexedDB: a memória deste navegador, compartilhada pelas abas
+// onde esta aba guarda: "banco" (IndexedDB, várias abas) · "simples" (só o armazenamento
+// simples da página: funciona numa aba só) · "nenhuma" (o navegador não deixa salvar nada)
+let PERSISTENCIA = "banco";
 const NO_NAVEGADOR = (() => {
   const q = new URLSearchParams(location.search).get("modo");
   if (q === "navegador") return true;
@@ -16,11 +20,16 @@ const NO_NAVEGADOR = (() => {
   return !["127.0.0.1", "localhost"].includes(location.hostname);
 })();
 
+// A barra de status SEMPRE carrega o aviso de onde a memória fica, quando não é o banco:
+// nenhuma outra mensagem ("Pronto", "outra aba mudou"…) o apaga.
+let AVISO_ATUAL = ["", ""];
 function aviso(texto, tipo) {
+  AVISO_ATUAL = [texto, tipo || ""];
   const s = document.getElementById("status");
   if (!s) return;
-  s.textContent = texto;
-  s.className = "status" + (tipo ? " " + tipo : "");
+  const extra = avisoPersistencia();
+  s.textContent = extra ? (texto ? texto + " " : "") + extra : texto;
+  s.className = "status" + (extra ? " erro" : (tipo ? " " + tipo : ""));
 }
 function carregarScript(src) {
   return new Promise((ok, falha) => {
@@ -28,6 +37,28 @@ function carregarScript(src) {
     s.src = src; s.onload = ok; s.onerror = () => falha(new Error("não consegui baixar o Python"));
     document.head.append(s);
   });
+}
+function avisoPersistencia() {
+  return PERSISTENCIA === "simples"
+    ? "⚠ Este navegador não abriu o banco local (IndexedDB). A memória fica no armazenamento simples " +
+      "desta página: continua depois de recarregar, mas use uma aba só — duas abas abertas podem " +
+      "gravar uma por cima da outra."
+    : PERSISTENCIA === "nenhuma"
+    ? "⚠ Este navegador não deixou salvar nada (modo privado ou dados de sites bloqueados): o que você " +
+      "guardar e aprovar vale SÓ NESTA SESSÃO — some ao recarregar ou fechar a página."
+    : "";
+}
+function mostrarPersistencia() {
+  aviso(AVISO_ATUAL[0], AVISO_ATUAL[1]);         // redesenha a barra com o aviso
+  document.querySelectorAll(".so-sessao").forEach(x => x.classList.toggle("hidden", PERSISTENCIA !== "nenhuma"));
+}
+// na HORA de guardar e de aprovar (não só no topo da página): este navegador não salva
+function avisoSessao() {
+  return el("div", "held so-sessao" + (PERSISTENCIA === "nenhuma" ? "" : " hidden"),
+    "⚠ Este navegador não deixou salvar: isto vale só nesta sessão e some ao recarregar a página.");
+}
+function ressalvaSalvar() {
+  return PERSISTENCIA === "nenhuma" ? " · ⚠ só nesta sessão: este navegador não deixou salvar — some ao recarregar" : "";
 }
 async function iniciarPython() {
   aviso("⏳ Carregando o Sinapse dentro do seu navegador (Python) — alguns segundos na primeira vez…");
@@ -52,6 +83,7 @@ async function iniciarPython() {
     "API = Api(Store('/estado/estado.json'), '/app')",
   ].join("\n"));
   aviso("✓ Pronto. Tudo roda no seu navegador: nada do que você digita é enviado a um servidor.", "ok");
+  mostrarPersistencia();
   return {py, API: py.globals.get("API")};
 }
 const PRONTO = NO_NAVEGADOR ? iniciarPython() : null;
@@ -70,7 +102,11 @@ function abrirBanco() {
       let req;
       try { req = indexedDB.open("sinapse-z-demo", 1); } catch (e) { falha(e); return; }
       req.onupgradeneeded = () => req.result.createObjectStore("estado");
-      req.onsuccess = () => ok(req.result);
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onversionchange = () => { db.close(); BANCO = null; };   // outra versão da página precisa do banco
+        ok(db);
+      };
       req.onerror = () => falha(req.error || new Error("sem banco no navegador"));
     });
   }
@@ -91,15 +127,38 @@ function espelhar(texto) {
     else localStorage.setItem(CHAVE_ESTADO, texto);
   } catch (e) { /* espelho é opcional */ }
 }
-let AVISOU_SEM_BANCO = false;
+function lerEspelho() {
+  try { return localStorage.getItem(CHAVE_ESTADO); } catch (e) { return null; }
+}
 function semPersistencia() {
-  if (AVISOU_SEM_BANCO) return;
-  AVISOU_SEM_BANCO = true;
-  aviso("⚠ Este navegador não deixou salvar: o que você fizer vale só até recarregar a página.", "erro");
+  if (PERSISTENCIA === "banco") {
+    PERSISTENCIA = "simples";
+    // a marca diz à próxima abertura que o localStorage, e não o banco, tem a memória mais nova
+    try { localStorage.setItem(CHAVE_MODO, "1"); }
+    catch (e) { PERSISTENCIA = "nenhuma"; }
+  }
+  mostrarPersistencia();
+}
+// Sem banco: a memória fica no localStorage (uma aba só). Mesma regra: ler o que está
+// guardado → aplicar no Python → gravar; se falhar, o Python volta ao que foi lido.
+function naMemoriaSimples(py, fn) {
+  const atual = PERSISTENCIA === "simples" ? lerEspelho() : ESTADO_SALVO;
+  if (atual !== ESTADO_SALVO) { carregarNoPython(py, atual); ESTADO_SALVO = atual; }
+  let resultado;
+  try { resultado = fn(); }
+  catch (e) { carregarNoPython(py, atual); throw e; }
+  const depois = lerDoPython(py);
+  if (depois !== atual && PERSISTENCIA === "simples") {
+    try { if (depois === null) localStorage.removeItem(CHAVE_ESTADO); else localStorage.setItem(CHAVE_ESTADO, depois); }
+    catch (e) { PERSISTENCIA = "nenhuma"; mostrarPersistencia(); }
+  }
+  ESTADO_SALVO = depois;
+  return resultado;
 }
 async function lerMemoriaInicial() {
-  let legado = null;
-  try { legado = localStorage.getItem(CHAVE_ESTADO); } catch (e) { /* sem localStorage */ }
+  let legado = null, simples = false;
+  try { legado = localStorage.getItem(CHAVE_ESTADO); simples = localStorage.getItem(CHAVE_MODO) === "1"; }
+  catch (e) { /* sem localStorage */ }
   try {
     const db = await abrirBanco();
     return await new Promise((ok, falha) => {
@@ -109,6 +168,12 @@ async function lerMemoriaInicial() {
       const req = loja.get("estado");
       req.onsuccess = () => {
         valor = req.result === undefined ? null : req.result;
+        if (simples) {
+          // na última sessão o banco falhou e a memória ficou só no localStorage: ela é a
+          // mais nova (inclusive se foi apagada) — volta para o banco
+          if (legado === null) loja.delete("estado"); else loja.put(legado, "estado");
+          valor = legado;
+        }
         const marca = loja.get("migrado");
         marca.onsuccess = () => {
           // a versão antiga guardava no localStorage: importa UMA vez, na primeira abertura.
@@ -120,18 +185,25 @@ async function lerMemoriaInicial() {
           }
         };
       };
-      tx.oncomplete = () => ok(valor);
+      tx.oncomplete = () => {
+        // o espelho pode ter ficado adiantado (página recarregada no meio de uma gravação
+        // que não chegou a acontecer): o banco é a verdade, o espelho volta a ser cópia dele
+        if (legado !== valor) espelhar(valor);
+        if (simples) { try { localStorage.removeItem(CHAVE_MODO); } catch (e) { /* tanto faz */ } }
+        ok(valor);
+      };
       tx.onabort = tx.onerror = () => falha(tx.error);
     });
-  } catch (e) { semPersistencia(); return legado; }
+  } catch (e) { semPersistencia(); return PERSISTENCIA === "simples" ? legado : null; }
 }
 async function naMemoria(py, fn) {
   let db;
-  try { db = await abrirBanco(); } catch (e) { semPersistencia(); return fn(); }
+  if (PERSISTENCIA !== "banco") return naMemoriaSimples(py, fn);
+  try { db = await abrirBanco(); } catch (e) { semPersistencia(); return naMemoriaSimples(py, fn); }
   return new Promise((ok, falha) => {
     let tx;
     try { tx = db.transaction("estado", "readwrite"); }
-    catch (e) { semPersistencia(); try { ok(fn()); } catch (e2) { falha(e2); } return; }
+    catch (e) { semPersistencia(); try { ok(naMemoriaSimples(py, fn)); } catch (e2) { falha(e2); } return; }
     const loja = tx.objectStore("estado");
     let resultado, erro = null, atual = null, depois = null, mudouFora = false;
     const req = loja.get("estado");
@@ -143,41 +215,61 @@ async function naMemoria(py, fn) {
         depois = lerDoPython(py);
         if (depois !== atual) {
           if (depois === null) loja.delete("estado"); else loja.put(depois, "estado");
-          espelhar(depois);                            // na ordem das transações
         }
       } catch (e) { erro = e; try { tx.abort(); } catch (e2) { /* já encerrada */ } }
     };
     tx.oncomplete = () => {
       ESTADO_SALVO = depois;
-      if (mudouFora) setTimeout(outraAbaMudou, 0);
+      if (!erro && depois !== atual) espelhar(depois);  // o espelho só muda DEPOIS de gravado no banco
+      if (mudouFora) setTimeout(() => outraAbaMudou(atual === null), 0);
       if (erro) falha(erro); else ok(resultado);
     };
     tx.onabort = tx.onerror = ev => {
       if (ev && ev.preventDefault) ev.preventDefault();
       // nada foi gravado: o Python desta aba volta para a memória como estava
-      carregarNoPython(py, atual); ESTADO_SALVO = atual; espelhar(atual);
+      carregarNoPython(py, atual); ESTADO_SALVO = atual;
       falha(erro || new Error("Não consegui guardar neste navegador. Nada foi guardado — tente de novo."));
     };
   });
 }
-function outraAbaMudou() {
-  aviso("↻ Outra aba deste navegador mudou a memória; esta aba foi atualizada com ela.", "ok");
+function outraAbaMudou(apagou) {
+  aviso(apagou ? "↻ Outra aba deste navegador APAGOU os dados desta demo; esta aba foi atualizada: nada do que estava guardado continua."
+               : "↻ Outra aba deste navegador mudou a memória; esta aba foi atualizada com ela.", "ok");
   if (typeof window.__previaDesatualizada === "function") window.__previaDesatualizada();
   const itens = document.getElementById("cap-items");
-  if (itens && itens.querySelector(".item") && !itens.querySelector(".aviso-abas")) {
-    const a = document.createElement("div");
-    a.className = "state no aviso-abas";
-    a.textContent = "↻ Outra aba mudou a memória: algum cartão abaixo pode já ter sido decidido lá. " +
-                    "Se um clique for recusado, capture a conversa de novo para ver o estado atual.";
-    itens.prepend(a);
+  if (itens && itens.querySelector(".item")) {
+    let a = itens.querySelector(".aviso-abas");
+    if (!a) { a = document.createElement("div"); a.className = "state no aviso-abas"; itens.prepend(a); }
+    a.textContent = apagou
+      ? "↻ Outra aba apagou os dados desta demo: os cartões abaixo (inclusive os aprovados) NÃO estão mais " +
+        "guardados. Capture a conversa de novo para recomeçar."
+      : "↻ Outra aba mudou a memória: algum cartão abaixo pode já ter sido decidido lá. " +
+        "Se um clique for recusado, capture a conversa de novo para ver o estado atual.";
   }
   setTimeout(() => loadVault(), 0);
 }
+// o espelho mudou em outra aba: confere no BANCO (a verdade) antes de avisar — um espelho
+// velho, ou a própria gravação desta aba, não é "outra aba mudou a memória"
+function lerBanco() {
+  return abrirBanco().then(db => new Promise((ok, falha) => {
+    const tx = db.transaction("estado", "readonly");
+    const req = tx.objectStore("estado").get("estado");
+    tx.oncomplete = () => ok(req.result === undefined ? null : req.result);
+    tx.onabort = tx.onerror = () => falha(tx.error);
+  }));
+}
+async function conferirOutraAba(ev) {
+  await PRONTO;
+  let valor;
+  if (PERSISTENCIA === "banco") { try { valor = await lerBanco(); } catch (e) { return; } }
+  else if (PERSISTENCIA === "simples") valor = ev.newValue;
+  else return;
+  if (valor !== ESTADO_SALVO) outraAbaMudou(valor === null);
+}
 if (NO_NAVEGADOR) {
-  // o espelho mudou em outra aba → atualiza a tela (a próxima operação já lê o banco)
   window.addEventListener("storage", ev => {
     if (ev.key !== CHAVE_ESTADO && ev.key !== null) return;
-    PRONTO.then(() => outraAbaMudou()).catch(() => {});
+    conferirOutraAba(ev).catch(() => {});
   });
 }
 
@@ -207,15 +299,26 @@ if (NO_NAVEGADOR) {
   if (zerar) {
     zerar.classList.remove("hidden");
     zerar.addEventListener("click", async () => {
+      if (!confirm("Apagar tudo o que esta demo guardou neste navegador (conversas, aprovações e " +
+                   "decisões)? Isto não pode ser desfeito.")) return;
       // apagar também é uma transação do banco: nenhuma aba grava "por cima" do que foi apagado
-      try {
-        const db = await abrirBanco();
-        await new Promise(ok => {
-          const tx = db.transaction("estado", "readwrite");
-          tx.objectStore("estado").delete("estado");
-          tx.oncomplete = tx.onabort = tx.onerror = ok;
-        });
-      } catch (e) { /* sem banco: só o espelho */ }
+      if (PERSISTENCIA === "banco") {
+        let db = null;
+        try { db = await abrirBanco(); } catch (e) { semPersistencia(); }
+        if (db) {
+          try {
+            await new Promise((ok, falha) => {
+              const tx = db.transaction("estado", "readwrite");
+              tx.objectStore("estado").delete("estado");
+              tx.oncomplete = ok;
+              tx.onabort = tx.onerror = () => falha(tx.error);
+            });
+          } catch (e) {
+            aviso("✗ Não consegui apagar neste navegador — nada foi apagado. Tente de novo.", "erro");
+            return;
+          }
+        }
+      }
       espelhar(null);
       location.reload();
     });
@@ -270,9 +373,11 @@ async function loadFixtures() {
 // que está nos campos da prévia. Mudar o formulário de origem depois de abrir a prévia
 // a invalida (é preciso conferir de novo).
 let previaAberta = null;   // origem da prévia aberta: "exemplo" | "colada" | null
+let fecharPrevia = () => {};   // para o recálculo pendente da prévia aberta e solta os ganchos
 
 function invalidarPrevia(origem) {
   if (previaAberta !== origem) return;
+  fecharPrevia();
   previaAberta = null;
   capSanit.innerHTML = "";
   capItems.innerHTML = "";
@@ -282,6 +387,7 @@ function invalidarPrevia(origem) {
 }
 
 function renderPrevia(prev, payload, origem) {
+  fecharPrevia();
   capItems.innerHTML = "";
   previaAberta = origem;
   const box = el("div", "previa");
@@ -295,7 +401,8 @@ function renderPrevia(prev, payload, origem) {
   box.append(tit);
   const tituloGravado = el("div", "meta hidden", "");
   const destino = el("div", "meta destino", "");
-  box.append(tituloGravado, destino);
+  const colisao = el("div", "held hidden", "");    // títulos diferentes que ficam iguais depois da proteção
+  box.append(tituloGravado, destino, colisao);
   const rotulos = [];
   const campos = prev.messages.map((m, i) => {
     const lbl = el("div", "previa-lbl", "");
@@ -362,13 +469,32 @@ function renderPrevia(prev, payload, origem) {
     });
     destino.classList.remove("velho");
     mostrado = resumoDe(p);
+    // a conversa de exemplo é identificada por ELA MESMA (não pelo título); a colada, pelo
+    // título já protegido — por isso só nela "mude o título" começa outra conversa
     destino.textContent = p.duplicada
       ? `↪ Destino: esta conversa já está guardada exatamente assim (versão ${p.continua_versao}) — ` +
         "guardar não cria versão nova."
+      : p.continua_versao && origem === "exemplo"
+      ? `↪ Destino: esta conversa de exemplo, já guardada — guardar cria a versão ${p.continua_versao + 1} ` +
+        "dela (mesmo se você mudar o título), e o que você já aprovou ou descartou nela continua valendo."
       : p.continua_versao
       ? `↪ Destino: a conversa já guardada com este título — guardar cria a versão ${p.continua_versao + 1} ` +
         `dela, e o que você já aprovou ou descartou nela continua valendo. Para começar outra conversa, mude o título.`
+      : origem === "exemplo"
+      ? "↪ Destino: conversa nova (esta conversa de exemplo ainda não foi guardada)."
       : "↪ Destino: conversa nova (nenhuma conversa guardada tem este título).";
+    // "Visita da cliente Joana" e "Visita da cliente Carla" viram o MESMO título protegido:
+    // sem aviso, a segunda viraria versão nova da primeira
+    // (o campo da prévia já vem protegido: compara com o título que a pessoa DIGITOU)
+    const digitado = String((payload && payload.title) || "").trim();
+    const colide = origem === "colada" && !!p.continua_versao && !p.duplicada &&
+                   (p.title !== digitado || p.title !== tituloFinal());
+    colisao.classList.toggle("hidden", !colide);
+    colisao.textContent = colide
+      ? `⚠ Depois da proteção, este título fica igual ao de uma conversa já guardada (“${p.title}”). ` +
+        "Se esta é OUTRA conversa, mude o título (por exemplo, acrescente a data ou o assunto) — " +
+        "senão ela entra como versão nova daquela."
+      : "";
     const [pend, aprov, desc, total] = contar(p);
     const ja = [aprov ? `${aprov} já aprovado(s)` : "", desc ? `${desc} já descartado(s)` : ""].filter(Boolean);
     contagem.textContent = total
@@ -384,14 +510,16 @@ function renderPrevia(prev, payload, origem) {
     }).join("");
   }
 
+  let fechada = false;
   async function recalcular() {
     clearTimeout(relogio);
     const a = assinatura();
     const p = await api("/api/preview", corpo());
-    if (a === assinatura()) { atual = p; assinada = a; mostrar(p); }
+    if (!fechada && a === assinatura()) { atual = p; assinada = a; mostrar(p); }
     return p;
   }
   function editou() {
+    if (fechada) return;
     destino.classList.add("velho");                // continua mostrando o último destino calculado
     clearTimeout(relogio);
     relogio = setTimeout(() => { pendente = recalcular().catch(() => {}).finally(() => { pendente = null; }); }, 350);
@@ -400,6 +528,12 @@ function renderPrevia(prev, payload, origem) {
   campos.forEach(c => c.ta.addEventListener("input", editou));
   // outra aba mudou a memória: o destino e as heranças desta prévia podem ter mudado
   window.__previaDesatualizada = () => { assinada = ""; editou(); };
+  fecharPrevia = () => {
+    fechada = true; clearTimeout(relogio);
+    if (previaAberta === origem) previaAberta = null;
+    window.__previaDesatualizada = null;
+    fecharPrevia = () => {};
+  };
   mostrar(prev);
 
   const row = el("div", "row");
@@ -427,11 +561,21 @@ function renderPrevia(prev, payload, origem) {
       const res = await api("/api/capture", {...corpo(), esperado_versoes: atual.continua_versao,
                                               esperado_fonte: atual.continua_versao ? atual.source_id : null,
                                               esperado_itens: decisoes(atual)});
-      // conversa colada: se o título foi corrigido aqui, o formulário acompanha a correção
-      if (origem === "colada" && titulo !== prev.title) document.getElementById("liv-tit").value = titulo;
-      previaAberta = null;
-      window.__previaDesatualizada = null;
+      fecharPrevia();
       renderItems(res);
+      // conversa colada: o formulário passa a mostrar a conversa COMO FOI GUARDADA (título e
+      // falas já protegidos, com as suas correções da prévia) — continuar a conversa parte
+      // dela, e nenhuma correção se perde na versão seguinte
+      if (origem === "colada") {
+        const livTit = document.getElementById("liv-tit"), livTxt = document.getElementById("liv-txt");
+        const gravadas = (res.messages || []).map(m => m.text.replace(/\s*\n\s*/g, " ")).join("\n");
+        const antes = [livTit.value, livTxt.value];
+        livTit.value = res.title !== undefined ? res.title : titulo;
+        if (gravadas) livTxt.value = gravadas;
+        if (antes[0] !== livTit.value || antes[1] !== livTxt.value)
+          capItems.prepend(el("div", "meta", "↪ O formulário “cole uma conversa sua” agora mostra a conversa " +
+            "como foi guardada (já protegida). Para continuar a conversa, acrescente linhas a ela."));
+      }
       // o que você editou também passou pela proteção: se algo mudou ao gravar, mostra
       const mudou = [];
       if (res.title !== undefined && res.title !== titulo) mudou.push(["título", res.title]);
@@ -449,15 +593,15 @@ function renderPrevia(prev, payload, origem) {
       if (/destino|herdad|outra aba/i.test(e.message)) { assinada = ""; recalcular().catch(() => {}); }   // mostra o cálculo de agora
     }
   });
-  cancelar.addEventListener("click", () => { clearTimeout(relogio); previaAberta = null; window.__previaDesatualizada = null; capItems.innerHTML = ""; capSanit.innerHTML = ""; });
+  cancelar.addEventListener("click", () => { fecharPrevia(); capItems.innerHTML = ""; capSanit.innerHTML = ""; });
   row.append(ok, cancelar);
-  box.append(row, st);
+  box.append(avisoSessao(), row, st);
   capItems.append(box);
 }
 
 async function previaDe(payload, origem) {
   try { renderPrevia(await api("/api/preview", payload), payload, origem); }
-  catch (e) { previaAberta = null; capItems.innerHTML = `<span class="held">${esc(e.message)}</span>`; }
+  catch (e) { fecharPrevia(); previaAberta = null; capItems.innerHTML = `<span class="held">${esc(e.message)}</span>`; }
 }
 
 function renderItems(res) {
@@ -540,12 +684,13 @@ function renderItems(res) {
           card.classList.add("approved"); st.className = "state";
           st.textContent = "✓ aprovado — virou conhecimento" +
             (r.approved_text && r.approved_text !== digitado.trim() ? " · gravado já protegido, como mostrado acima" : "") +
-            (r.substitui && r.substitui.length ? ` · ${r.substitui.length} regra(s) antiga(s) foi(ram) para o histórico` : "");
+            (r.substitui && r.substitui.length ? ` · ${r.substitui.length} regra(s) antiga(s) foi(ram) para o histórico` : "") +
+            ressalvaSalvar();
           btn.remove(); desc.remove(); inp.disabled = true; marcas.forEach(x => { x.disabled = true; });
           loadVault();
         } catch (e) { st.className = "state no"; st.textContent = e.message; }
       });
-      box.append(inp, btn, desc); card.append(box, st);
+      box.append(inp, btn, desc); card.append(avisoSessao(), box, st);
     }
     capItems.append(card);
   });
@@ -598,24 +743,32 @@ function addMem(hits, continuacao) {
     // A resposta da busca traz SÓ metadados. O corpo é pedido ao servidor apenas
     // quando o leitor abre a nota (o HUMANO lendo — nenhum LLM recebe isto).
     const open = `<details class="note-open" data-id="${esc(h.id)}"><summary>abrir decisão · ver fonte</summary>` +
-                 `<div class="note-body">carregando…</div><div class="note-orig meta"></div><div class="note-src"></div></details>`;
+                 `<div class="note-sup held"></div><div class="note-body">carregando…</div><div class="note-orig meta"></div><div class="note-src"></div></details>`;
     return `<li>[${h.classe}]${flag} <b>${esc(h.titulo)}</b> <span class="meta">(${esc(h.data)})</span> — ${esc(h.termos.join(", "))}${open}</li>`;
   }).join("");
   const cont = continuacao ? `<div class="meta">↪ continuação: usei o assunto da sua pergunta anterior</div>` : "";
   const box = el("div", "mem", `<div class="memh">🧠 metadados recuperados automaticamente nesta demo (referências do cofre — nenhum LLM recebe isto; clique para abrir a nota e a fonte)</div>${cont}<ul>${lis}</ul>`);
   box.querySelectorAll("details.note-open").forEach(d => {
     d.addEventListener("toggle", async () => {
-      if (!d.open || d.dataset.carregado) return;
+      if (!d.open) return;                       // busca de novo a cada abertura: a vigência pode ter mudado
       try {
         const n = await api("/api/note", {id: d.dataset.id});
         d.querySelector(".note-body").textContent = n.corpo;
+        d.querySelector(".note-sup").innerHTML = "";
+        if (n.classe === "SUPERADA") {
+          // o achado é de uma busca anterior; a regra foi trocada depois: diga qual vale AGORA
+          let vale = n, passos = 0;
+          while (vale && vale.classe === "SUPERADA" && vale.substituida_por && passos++ < 10)
+            vale = await api("/api/note", {id: vale.substituida_por}).catch(() => null);
+          d.querySelector(".note-sup").innerHTML = "⚠ Esta regra foi substituída depois desta busca — não vale mais." +
+            (vale && vale.classe !== "SUPERADA" ? ` Vale agora: “${esc(vale.corpo)}” <span class="meta">(${esc(vale.fonte)})</span>` : "");
+        }
         // o texto aprovado ao lado da fala (já protegida) que lhe deu origem
         const orig = [];
         if (n.citacao) orig.push(`fala de origem (protegida): “${esc(n.citacao)}”`);
         if (n.proposta && n.proposta !== n.corpo) orig.push(`proposta antes da sua edição: “${esc(n.proposta)}”`);
         d.querySelector(".note-orig").innerHTML = orig.join("<br>");
         d.querySelector(".note-src").textContent = `fonte: ${n.fonte} · ${n.data || ""}`;
-        d.dataset.carregado = "1";
       } catch (e) { d.querySelector(".note-body").textContent = e.message; }
     });
   });

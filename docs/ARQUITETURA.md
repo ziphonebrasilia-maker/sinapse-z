@@ -76,7 +76,14 @@ conversa fictícia ──► capture.Store.capture()
 - **Conversa colada sem id derivado do texto.** A conversa que a pessoa cola é identificada
   pelo **título já protegido**: o mesmo título continua a mesma conversa (a prévia avisa
   *"guardar cria a versão N dela"*); título novo ganha um id **aleatório**. Nenhum id é
-  calculado a partir do título bruto (que poderia conter um nome).
+  calculado a partir do título bruto (que poderia conter um nome). Por isso dois títulos
+  diferentes podem ficar **iguais depois da proteção** (*Visita da cliente Joana* e *… Carla*
+  viram *Visita da cliente [PESSOA#1]*): a prévia avisa, antes de guardar, que o título
+  colide com uma conversa já guardada e que, se for outra conversa, é preciso mudá-lo. Depois
+  de guardar, o formulário passa a mostrar a conversa **como foi gravada** (título e falas já
+  protegidos, com as correções feitas na prévia): continuar a conversa parte dela, e a
+  versão seguinte não perde nenhuma correção. A conversa **de exemplo** é identificada por
+  ela mesma (não pelo título): a prévia diz que mudar o título não cria outra conversa.
 - **O destino que a tela mostra é o destino gravado.** Editar o título ou uma fala dentro
   da prévia **recalcula** a prévia: destino (conversa nova × versão N de uma já guardada,
   ou *já guardada exatamente assim*), título e falas como serão gravados (já protegidos),
@@ -107,7 +114,8 @@ conversa fictícia ──► capture.Store.capture()
   assunto) e "etiqueta amarela → azul" (outro valor) têm a mesma forma, então quem marca é a
   pessoa — o sistema nunca aposenta uma regra por palpite. Aprovar com `substitui=[id]` marca
   a antiga como **SUPERADA**: sai da busca, fica no cofre como histórico com *substituída
-  por*. Persiste com `--state`.
+  por*. Persiste com `--state`. Um achado de uma busca **anterior**, aberto depois da troca,
+  avisa que a regra foi substituída e mostra a que vale agora.
 - **Prévia antes de gravar.** `/api/preview` devolve o título e o texto já sanitizados e os
   candidatos sem tocar no estado; a interface só chama `/api/capture` depois que a pessoa
   confere (e, se quiser, edita) o título e cada fala, e envia exatamente o que está nos
@@ -119,12 +127,22 @@ conversa fictícia ──► capture.Store.capture()
   uma enxerga tudo o que as anteriores gravaram — duas aprovações quase simultâneas em duas
   abas viram duas aprovações em sequência, e nenhuma aba grava uma cópia velha por cima da
   outra. Se a transação falhar, nada é gravado e o Python da aba volta à memória lida. O
-  "Apagar os dados" também é uma transação. O `localStorage` fica só como **espelho**,
-  escrito na ordem das transações: avisa as outras abas (evento `storage`, que marca a
-  prévia aberta como desatualizada) e deixa o estado legível para quem audita. (Por que não o
-  `localStorage` como verdade: cada aba lê uma cópia em cache dele, atualizada com atraso —
-  duas abas podiam partir da mesma versão.) Se o navegador recusar o banco, a barra de status
-  avisa que vale só até recarregar. No Python, o armazenamento também relê o arquivo antes de
+  "Apagar os dados" também é uma transação (pede confirmação; se falhar, nada é apagado e a
+  página não recarrega). O `localStorage` fica só como **espelho**, escrito **depois** que a
+  transação grava: avisa as outras abas (evento `storage`) e deixa o estado legível para
+  quem audita. Ao abrir, o espelho é refeito a partir do banco (uma recarga no meio de uma
+  gravação que não aconteceu não deixa espelho adiantado), e o evento `storage` só vira o
+  aviso *"outra aba mudou a memória"* (que marca a prévia aberta como desatualizada) se o
+  **banco** de fato mudou. (Por que não o `localStorage` como verdade: cada aba lê uma cópia
+  em cache dele, atualizada com atraso — duas abas podiam partir da mesma versão.) Se o
+  navegador recusar o banco, a memória cai para o armazenamento simples da página (continua
+  depois de recarregar; a barra de status passa a carregar um aviso **fixo**, que nenhuma
+  outra mensagem apaga, pedindo para usar uma aba só — e, se o banco voltar na próxima
+  abertura, o que ficou no armazenamento simples volta para ele). Se nem esse existir (modo
+  privado, dados de sites bloqueados), a barra diz que tudo vale **só nesta sessão**, o mesmo
+  aviso aparece **junto** do *Guardar na memória* e de cada *Aprovar*, e o cartão aprovado
+  termina com *"só nesta sessão — some ao recarregar"*. Se outra aba **apaga** os dados, esta
+  aba diz que foram apagados (e que os cartões abertos não estão mais guardados). No Python, o armazenamento também relê o arquivo antes de
   ler ou mudar e **recusa gravar** se ele mudou desde a última leitura — vale para dois
   processos com `--state`. No navegador, o Python grava o arquivo direto, sem renomear: no
   sistema de arquivos em memória do Pyodide, um *rename* por cima deixa o nome antigo em
@@ -137,7 +155,11 @@ conversa fictícia ──► capture.Store.capture()
 - **Pergunta de continuação.** *"E qual era a cor mesmo?"* ou *"E quantas eram mesmo?"*
   sozinhas não têm assunto; se a mensagem é uma pergunta que retoma um atributo (e não
   cumprimento, despedida ou pergunta sobre a pessoa, como *"e quem é você?"*), a busca usa o
-  assunto da pergunta anterior. Sem assunto nenhum, a tela orienta a dizer sobre o quê. O título da conversa não entra na busca (evita puxar regra vizinha).
+  assunto da pergunta anterior. Uma retomada com **uma ou duas palavras novas** (*"Qual o
+  limite da mixagem?"* → *"E quantas escutas mesmo?"*) também usa o assunto anterior, mas só
+  vale se as palavras novas estão **na mesma regra** que o assunto anterior encontra — *"E a
+  novela, qual era mesmo?"* continua em silêncio. Sem assunto nenhum, a tela orienta a dizer
+  sobre o quê. O título da conversa não entra na busca (evita puxar regra vizinha).
 - **Busca só com metadados.** `/api/recall` devolve classe, título, data, fonte, termos e
   `id` — **sem o corpo**. O corpo vem de `/api/note` só quando o leitor abre a nota, junto
   com a **fala de origem** (já protegida) e, se houve edição, a proposta antes dela — para

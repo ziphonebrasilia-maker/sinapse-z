@@ -55,7 +55,26 @@ _ROLES = {"sr", "sra", "srta", "dr", "dra", "prof", "profa", "cliente", "clienta
           "compradora", "paciente", "aluno", "aluna", "hospede", "inquilino", "inquilina",
           "proprietario", "proprietaria", "morador", "moradora", "costureira", "costureiro",
           "lavadeira", "passadeira", "vizinho", "vizinha", "marido", "esposa", "filho", "filha",
-          "mae", "pai", "irmao", "irma", "tio", "tia", "primo", "prima", "avo"}
+          "mae", "pai", "irmao", "irma", "tio", "tia", "primo", "prima", "avo",
+          # mais papéis de pequeno negócio e de casa
+          "fornecedor", "fornecedora", "prestador", "prestadora", "terceirizado", "terceirizada",
+          "faxineira", "faxineiro", "manicure", "cabeleireiro", "cabeleireira", "barbeiro",
+          "baba", "nutricionista", "fisioterapeuta", "psicologo", "psicologa", "farmaceutico",
+          "farmaceutica", "padeiro", "padeira", "pedreiro", "eletricista", "encanador", "pintor",
+          "pintora", "jardineiro", "jardineira", "frentista", "balconista", "repositor",
+          "repositora", "estoquista", "montador", "montadora", "instalador", "instaladora",
+          "fotografo", "fotografa", "designer", "programador", "programadora", "desenvolvedor",
+          "desenvolvedora", "secretario", "secretaria", "sindico", "sindica", "locatario",
+          "locataria", "locador", "locadora", "fiador", "fiadora", "credor", "credora", "devedor",
+          "devedora", "candidato", "candidata", "noivo", "noiva", "namorado", "namorada", "sogro",
+          "sogra", "cunhado", "cunhada", "sobrinho", "sobrinha", "neto", "neta", "padrinho",
+          "madrinha", "freelancer", "autonomo", "autonoma", "influenciadora", "influenciador"}
+# Atributo pessoal antes de "da/do/de X": "o salário da Joana", "o telefone do Marcos" — o
+# dono do salário/telefone é pessoa (empresa vira [PESSOA] também: o lado seguro).
+_POSSE = {"salario", "telefone", "celular", "whatsapp", "zap", "contato", "email", "cpf", "rg",
+          "endereco", "aniversario", "filho", "filha", "marido", "esposa", "folga", "ferias",
+          "comissao", "cadastro", "ficha", "assinatura", "pedido", "encomenda", "demissao",
+          "contratacao", "atestado", "holerite", "contracheque", "pix"}
 # Tratamento antes do nome, com ou sem ponto ("Sr. Pedro", "Dra Fernanda", "Seu Zé").
 _HONORIFICO = {"sr", "sra", "srta", "dr", "dra", "prof", "profa", "dona", "seu", "d"}
 # Verbo de FALA/AÇÃO interpessoal depois do token → sujeito é pessoa. Inclui
@@ -136,6 +155,34 @@ _PAY = {"paguei", "pagou", "pagaram", "gastei", "gastou", "gastamos", "gastaram"
         "cobrei", "cobramos", "reembolsei", "reembolsou", "vendi", "vendeu",
         "desembolsei", "desembolsou", "devia", "deviam", "devendo", "divida", "emprestei",
         "emprestou", "pagamos", "transferimos", "depositamos"}
+# Lugares que nunca são pessoa ("Brasília recebe a feira", "São Paulo pediu reforço"):
+# capitais, estados e cidades do DF/entorno mais citadas. Nomes que também são de pessoa
+# (Salvador, Vitória, Natal…) ficam de fora — esses passam pelo tratamento de homógrafo.
+_LUGARES = {
+    "brasilia", "sao paulo", "rio de janeiro", "belo horizonte", "porto alegre", "goiania",
+    "curitiba", "recife", "fortaleza", "manaus", "belem", "cuiaba", "teresina", "maceio",
+    "aracaju", "florianopolis", "macapa", "boa vista", "rio branco", "porto velho",
+    "sao luis", "joao pessoa", "campo grande", "palmas", "campinas", "santos", "niteroi",
+    "guarulhos", "osasco", "sorocaba", "londrina", "joinville", "uberlandia", "anapolis",
+    "taguatinga", "ceilandia", "sobradinho", "aguas claras", "samambaia", "planaltina",
+    "guara", "gama", "brazlandia", "valparaiso", "luziania", "formosa",
+    "goias", "bahia", "minas gerais", "parana", "pernambuco", "ceara", "amazonas",
+    "maranhao", "piaui", "sergipe", "alagoas", "tocantins", "rondonia", "roraima", "amapa",
+    "acre", "mato grosso", "mato grosso do sul", "espirito santo", "santa catarina",
+    "rio grande do sul", "rio grande do norte", "distrito federal", "paraiba"}
+
+
+def _eh_lugar(toks, i, end_i):
+    """A cadeia (ou ela com 1–2 palavras antes, como 'São Paulo') é um lugar conhecido?"""
+    for ini in (i, i - 1, i - 2):
+        if ini < 0:
+            continue
+        nome = " ".join(deacc(t.group(0)) for t in toks[ini:end_i + 1])
+        if nome in _LUGARES:
+            return True
+    return False
+
+
 # Fronteira de oração para sinais de adjacência.
 _BOUND = re.compile(r'[.!?:;\n]')
 
@@ -152,8 +199,9 @@ _INFRA = [
 ]
 # segredo rotulado: "senha: X", "token=X" e também "a senha é Tecno2026", "o token do
 # banco é abc123" (o valor precisa ter dígito — "a senha é obrigatória" não é segredo)
-_SECRET = re.compile(r'(?i)\b(senha|password|secret|api[_-]?key|token|pin)\s*[:=]\s*[^\s,;]+')
-_SECRET_FALADO = re.compile(r'(?i)\b(senha|password|token|pin|chave)(?:\s+d[aeo]s?\s+[\wÀ-ÿ]+)?\s+(?:é|eh|era|e)\s+(?=[^\s,;.]*\d)([^\s,;.]+)')
+_SECRET = re.compile(r'(?i)\b(senha|password|secret|api[_-]?key|token|pin)(?:\s+d[aeo]s?\s+[\wÀ-ÿ]+)?\s*[:=]\s*[^\s,;]+')
+# "a senha é Tecno2026", "a senha nova é abc123", "o token do banco é abc123", "Senha 4321"
+_SECRET_FALADO = re.compile(r'(?i)\b(senha|password|token|pin|chave)(?:\s+d[aeo]s?\s+[\wÀ-ÿ]+|\s+(?:nova|atual|antiga|nov[ao]s?|provis[oó]ria|tempor[aá]ria))?\s+(?:(?:é|eh|era|e|ficou|virou|agora\s+é)\s+)?(?=[^\s,;.]*\d)([^\s,;.]+)')
 
 # --------------------------------------------------------------------------- #
 # Camada 2 — PII estruturada.                                                  #
@@ -176,10 +224,10 @@ _PII = [
         r'[Aa]p\.?|[Aa]partamento)\s*\w{1,5})*')),
     ("CEP", re.compile(r'(?i)\b\d{5}-\d{3}\b|\bCEP\s*:?\s*\d{8}\b')),
     ("CPF", re.compile(r'\b\d{3}[.\s]?\d{3}[.\s]?\d{3}[-/\s]?\d{2}\b')),
-    ("RG", re.compile(r'(?i)\bRG\b\s*:?\s*[\d.\-]{6,14}[\dxX]?|\b\d{1,2}\.\d{3}\.\d{3}-[\dxX]\b')),
+    ("RG", re.compile(r'(?i)\b(?:RG|identidade|carteira de identidade)\b\s*(?:n[º°o.]?\s*)?:?\s*[\d.\-]{5,14}[\dxX]?|\b\d{1,2}\.\d{3}\.\d{3}-[\dxX]\b')),
     ("CNPJ", re.compile(r'\b\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}\b')),
     ("PROCESSO", re.compile(r'\b\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}\b')),
-    ("CARTAO", re.compile(r'\b(?:\d[ -]?){16}\b')),
+    ("CARTAO", re.compile(r'\b\d(?:[ -]?\d){15}\b')),
     ("IMEI", re.compile(r'(?<!\d)\d{15}(?!\d)')),
     ("RECIBO", re.compile(r'\bZ-\d{4}-\d{3,6}\b')),
     ("EMAIL", re.compile(r'\b[\w.+-]+@[\w-]+\.[\w.-]+\b')),
@@ -192,6 +240,10 @@ _PII = [
                        r'ligar|contato|ramal)\b[^\d\n]{0,15}?(?<!\d)(\d{4}-\d{4})'
                        r'(?:\s*(?:ou|e|,|/)\s*(?:\[TEL#\d+\]|(\d{4}-\d{4}))){0,1}'
                        r'(?:\s*(?:ou|e|,|/)\s*(?:\[TEL#\d+\]|(\d{4}-\d{4}))){0,1}(?!\d)')),
+    # com palavra de telefone por perto, qualquer formato: "Celular: 998887777",
+    # "Whats 99888 7777", "Fone 61.99888.7777"
+    ("TEL", re.compile(r'(?i)\b(?:tel|telefone|fone|cel|celular|zap|whats|whatsapp|contato)\b[^\d\n\[]{0,15}?'
+                       r'(?<!\d)((?:\+?55[\s.-]?)?(?:\(?\d{2}\)?[\s.-]?)?(?:9[\s.-]?)?\d{4}[\s.-]?\d{4})(?!\d)')),
     ("ID", re.compile(r'\b[A-Za-z0-9_-]{25,}\b')),
 ]
 
@@ -208,7 +260,10 @@ _THRESH = {"acima", "abaixo", "ate", "limite", "limites", "minimo", "maximo",
            "partir", "maior", "menor", "teto", "superior", "inferior", "excede",
            "exceder", "ultrapassa", "ultrapassar", "faixa", "alcada",
            # preço de tabela também é constante de regra ("a bainha custa R$ 25")
-           "custa", "custam", "preco", "precos", "tarifa", "taxa", "mensalidade", "diaria"}
+           "custa", "custam", "preco", "precos", "tarifa", "taxa", "mensalidade", "diaria",
+           # garantia ou penalidade fixada pela regra ("exige caução de R$ 180", "multa de R$ 20
+           # por atraso"); pagar a caução continua sendo pagamento (o verbo vence)
+           "caucao", "fianca", "multa", "franquia"}
 
 # --------------------------------------------------------------------------- #
 # Camada 3 — NOME próprio por sinais (homógrafo-ciente).                        #
@@ -228,7 +283,7 @@ def _cap(w):
 def _titlecase(w):
     """Primeira maiúscula E ao menos uma minúscula: nome próprio típico
     (Camila, João). Exclui sigla ALL-CAPS (CPF, PIX, IP) e token de 1 letra."""
-    return bool(re.match(r"[A-ZÀ-Ý][a-zà-ÿ]", w))
+    return bool(re.match(r"(?:[Dd]['’])?[A-ZÀ-Ý][a-zà-ÿ]", w))
 
 
 def _is_placeholder(text, m):
@@ -244,11 +299,23 @@ def _apposition(text, end):
     mantém a cidade em 'Em Vitória, a gerente (de palco) Cássia' e torna a
     re-sanitização do texto aprovado idempotente."""
     seg = text[end:end + 80]
-    ma = re.match(r"\s*,\s*(?:a|o|as|os|um|uma)\s+([A-Za-zÀ-ÿ]+)", seg)
+    ma = re.match(r"\s*,\s*(?:(?:a|o|as|os|um|uma|nossa|nosso|nossas|nossos|minha|meu|sua|seu)\s+)?([A-Za-zÀ-ÿ]+)", seg)
     if not ma or deacc(ma.group(1)) not in _ROLES:
         return False
     resto = re.split(r'[,.;!?\n]', seg[ma.end():])[0]
     return not re.search(r'\[|\b[A-ZÀ-Ý][a-zà-ÿ]', resto)
+
+
+# o valor é o PRÓPRIO limite, dito depois dele: "R$ 500 é o limite para compras sem o sócio",
+# "de R$ 300 para cima", "R$ 200 ou mais". Só a construção explícita, colada ao valor.
+_LIMITE_DEPOIS = re.compile(r'\s*(?:(?:e|eh|fica|ficou|sera|vira|passa a ser|passou a ser)\s+)?'
+                            r'(?:(?:o|a|nosso|nossa)\s+)?(?:(?:novo|nova)\s+)?'
+                            r'(?:limite|teto|minimo|maximo|alcada|piso)\b'
+                            r'|\s*(?:para|pra)\s+cima\b|\s*ou\s+(?:mais|menos)\b|\s*no\s+maximo\b')
+# pagamento no presente ou por meio ("eu pago", "mandei um Pix de", "fiz um pix de", "transferência
+# de"): o valor é avulso, nunca vira constante só por uma palavra de limite DEPOIS dele
+_PAGAMENTO = {"pago", "pagamos", "pagar", "pagando", "mandei", "mandou", "fiz", "fez", "pix",
+              "transferencia", "deposito", "boleto", "parcela", "aluguel", "salario"}
 
 
 def _redact_valor(text, mp, counts):
@@ -258,19 +325,28 @@ def _redact_valor(text, mp, counts):
     frase) e este valor, e perde para um verbo de pagamento no passado:
     'Limite: R$ 920, mas paguei R$ 47' preserva o 920 e redige o 47.
     Um marcador [VALOR#n] já existente conta como valor anterior (fronteira): assim
-    sanitizar de novo um texto já sanitizado dá o MESMO resultado (idempotência).
+    sanitizar de novo um texto já sanitizado dá o MESMO resultado (idempotência). A
+    janela é contada em PALAVRAS (12 antes), e esta camada roda DEPOIS da de nomes —
+    um nome longo trocado por [PESSOA#1] não muda o que cabe na janela.
+    O limite também vale DEPOIS do valor, se antes não houver nada: "R$ 500 é o limite
+    para compras sem o sócio".
     Devolve (texto, nº redigidos)."""
+    todos = list(_VALOR.finditer(text))
     out, last, n = [], 0, 0
-    for m in _VALOR.finditer(text):
+    for idx, m in enumerate(todos):
         if m.group(0).startswith("["):
             out.append(text[last:m.end()])               # marcador antigo: fica como está
             last = m.end()
             continue
-        ini = max(last, m.start() - 60)
-        seg = re.split(r'[.!?;\n]', text[ini:m.start()])[-1]
-        palavras = set(re.findall(r"[a-zà-ÿ]+", deacc(seg)))
+        seg = re.split(r'[.!?;\n]', text[last:m.start()])[-1]
+        antes = set(re.findall(r"[a-zà-ÿ]+", deacc(seg))[-12:])
+        prox = todos[idx + 1].start() if idx + 1 < len(todos) else len(text)
+        depois_seg = re.split(r'[.!?;\n]', text[m.end():prox])[0]
         out.append(text[last:m.start()])
-        if (palavras & _THRESH) and not (palavras & _PAY):
+        politica = ((antes & _THRESH) and not (antes & _PAY)) or \
+                   (not (antes & (_THRESH | _PAY | _PAGAMENTO)) and _LIMITE_DEPOIS.match(deacc(depois_seg))
+                    and not set(re.findall(r"[a-z]+", deacc(depois_seg))) & _PAY)
+        if politica:
             out.append(m.group(0))                       # constante de regra: preserva
         else:
             key = m.group(0)
@@ -366,6 +442,9 @@ def _redact_names(text, mp, counts):
         if not _cap(w) and not (wl in _DENY and not is_homo):
             continue                                     # minúscula só conta se for conhecido
         end_i = _extend(text, toks, i)                   # nome completo (com sobrenome)
+        if _eh_lugar(toks, i, end_i):
+            consumed.update(range(i + 1, end_i + 1))
+            continue                                     # cidade/estado conhecido: nunca é pessoa
         last = toks[end_i]
         back = _clause_back(text, toks, i, 6)
         prev = back[0][1] if back else ""
@@ -373,9 +452,12 @@ def _redact_names(text, mp, counts):
         nxt_ok = end_i + 1 < len(toks) and not _BOUND.search(text[last.end():toks[end_i + 1].start()])
         nxt = deacc(toks[end_i + 1].group(0)) if nxt_ok else ""
         nxt2 = ""
-        if nxt in _ADV and end_i + 2 < len(toks) and not _BOUND.search(
-                text[toks[end_i + 1].end():toks[end_i + 2].start()]):
-            nxt2 = deacc(toks[end_i + 2].group(0))
+        k = end_i + 1
+        while nxt_ok and k < len(toks) and deacc(toks[k].group(0)) in _ADV and k - end_i <= 2:
+            if k + 1 >= len(toks) or _BOUND.search(text[toks[k].end():toks[k + 1].start()]):
+                break
+            k += 1
+            nxt2 = deacc(toks[k].group(0))
         tok_ant = deacc(toks[i - 1].group(0)) if i > 0 else ""
         gap_ant = text[toks[i - 1].end():m.start()] if i > 0 else ""
         role_before = _role_near(text, toks, back)
@@ -384,7 +466,8 @@ def _redact_names(text, mp, counts):
         rotulo_completo = (tok_ant == "completo" and i > 1 and deacc(toks[i - 2].group(0)) in _NAMING_NOUN
                            and re.fullmatch(r'\s*:\s*', gap_ant) is not None)
         speech_after = nxt in _SPEECH or nxt2 in _SPEECH
-        person_prep = prev in _PERSON_PREP or (prev in _ARTICLE and prev2 in _PERSON_PREP)
+        person_prep = (prev in _PERSON_PREP or (prev in _ARTICLE and prev2 in _PERSON_PREP)
+                       or (prev in ("da", "do", "de") and prev2 in _POSSE))
         appos = _apposition(text, last.end())
         prev_raw = toks[i - 1].group(0) if back else ""
         naming = (prev in _NAMING_DIRECT
@@ -395,8 +478,8 @@ def _redact_names(text, mp, counts):
         vocativo = prev in _VOCATIVO or (prev in _VOCATIVO_VIRGULA and "," in gap_prev)
         strong = (role_before or honorifico or speech_after or person_prep or appos
                   or naming or vocativo)
-        place = prev in _PLACE_PREP                      # sinal de lugar (cidade)
-        weak = prev in _ARTICLE                          # só artigo -> pessoa possível, ambíguo
+        place = prev in _PLACE_PREP or (prev in _ARTICLE and prev2 in _PLACE_PREP)   # lugar: "em/para a Serra"
+        weak = prev in _ARTICLE and not place            # só artigo -> pessoa possível, ambíguo
         alone = end_i == i
         trecho = text[m.start():last.end()]
         ja_conhecida = (trecho in conhecidas or (alone and w in conhecidas)) and not (is_homo and place)
@@ -420,22 +503,33 @@ def _redact_names(text, mp, counts):
         cadeias.append([i, end_i, decide, is_homo, place])
         if decide:
             consumed.update(range(i + 1, end_i + 1))
-    # coordenação: "Joana e Carla pediram" — o nome ligado por "e" a um nome decidido
-    # também é pessoa (exceto homógrafo em posição de lugar: "em Natal e Carla pediu").
+    # coordenação: "Joana e Carla pediram", "Joana, Carla e Bia pediram" — o nome ligado
+    # por "e" ou vírgula a um nome decidido também é pessoa. Só entre cadeias MÁXIMAS (o
+    # nome inteiro: "Joana Prado e Carla" protege "Joana Prado", não só "Prado") e nunca um
+    # nome em posição de lugar ("em Natal e Carla pediu", "Em Brasília, Joana pediu").
+    maximas, fim_max = [], -1
+    for c in cadeias:
+        if c[0] > fim_max:
+            maximas.append(c)
+            fim_max = c[1]
+
+    def _pessoa(mx):                                     # a cadeia (ou um nome dentro dela) é pessoa
+        return mx[2] or any(c[2] and mx[0] <= c[0] <= mx[1] for c in cadeias)
     mudou = True
     while mudou:
         mudou = False
-        for a, b in zip(cadeias, cadeias[1:]):
-            if a[2] == b[2]:
+        for a, b in zip(maximas, maximas[1:]):
+            pa, pb = _pessoa(a), _pessoa(b)
+            if pa == pb:
                 continue
             liga = text[toks[a[1]].end():toks[b[0]].start()]
-            if not re.fullmatch(r'\s+e\s+', liga):
+            if not re.fullmatch(r'\s+e\s+|\s*,\s*', liga):
                 continue
-            alvo = b if a[2] else a
-            if alvo[3] and alvo[4]:
+            alvo = b if pa else a
+            if alvo[4]:
                 continue
             if _titlecase(toks[alvo[0]].group(0)):
-                alvo[2] = True
+                alvo[2] = True                           # o nome INTEIRO ligado a outro nome
                 mudou = True
     decididas, fim = [], -1
     for c in sorted((c for c in cadeias if c[2]), key=lambda c: c[0]):
@@ -462,7 +556,14 @@ def _redact_names(text, mp, counts):
         partes.append(mp[text[s:e]])
         pos = e
     partes.append(text[pos:])
-    return "".join(partes), len(decididas), holds
+    saida, extra = "".join(partes), 0
+    for nome, marcador in sorted(_pessoas_conhecidas(mp).items(), key=lambda x: -len(x[0])):
+        if " " not in nome:
+            continue                                     # só nome completo (2+ partes) em minúsculas
+        rx = re.compile(r'(?<![\w\[#])' + re.escape(nome) + r'(?![\w\]])', re.I)
+        saida, k = rx.subn(marcador, saida)
+        extra += k
+    return saida, len(decididas) + extra, holds
 
 
 # --------------------------------------------------------------------------- #
@@ -544,13 +645,13 @@ def scrub(text, mp=None):
             return "".join(partes)
         out = rx.sub(_sub, out)
 
+    # 3. nome (antes dos valores: a janela do valor não depende do tamanho dos nomes)
+    counts.setdefault("PESSOA", 0)
+    out, nomes_n, holds = _redact_names(out, mp, counts)
+
     # 2b. VALOR com contexto (preserva constante de política; redige pagamento)
     out, valor_n = _redact_valor(out, mp, counts)
     pii_n += valor_n
-
-    # 3. nome
-    counts.setdefault("PESSOA", 0)
-    out, nomes_n, holds = _redact_names(out, mp, counts)
 
     # controle: remove caracteres de controle residuais
     out = ''.join(c for c in out if c in '\n\t' or ord(c) >= 32)
