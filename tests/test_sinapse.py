@@ -1205,10 +1205,19 @@ class TestPenteFino28(unittest.TestCase):
             self.assertEqual(S.scrub(txt)[0], txt, txt)
 
     def test_texto_enorme_nao_trava(self):
+        # mede o tempo de CPU DESTE processo (não o relógio de parede), o melhor de 3: com
+        # outras baterias disputando a máquina, o relógio de parede passou de 2 s sem que a
+        # sanitização ficasse mais lenta (~0,16 s de CPU). O teste pega crescimento
+        # quadrático, não a carga do computador.
         import time
-        t = time.time()
-        S.scrub(" ".join(["Fulano Beltrano"] * 1000))
-        self.assertLess(time.time() - t, 2.0)
+        texto = " ".join(["Fulano Beltrano"] * 1000)
+        melhor = None
+        for _ in range(3):
+            t = time.process_time()
+            S.scrub(texto)
+            gasto = time.process_time() - t
+            melhor = gasto if melhor is None else min(melhor, gasto)
+        self.assertLess(melhor, 2.0)
 
     def test_demo_terminal_roda_pelo_mesmo_caminho_da_pagina(self):
         import contextlib
@@ -1610,6 +1619,79 @@ class TestPenteFinoIndependente(unittest.TestCase):
         inval = js[js.index("function invalidarPrevia"):js.index("function renderPrevia")]
         self.assertIn("fecharPrevia();", inval)                             # sem recálculo órfão
         self.assertIn("if (!fechada && a === assinatura())", js)
+
+
+class TestPagamentoNaVozPassiva(unittest.TestCase):
+    """Auditoria 1be215e: "A caução de R$ 57 foi paga ontem por mim" deixava o valor. Pagamento
+    consumado na mesma oração do valor — voz passiva, verbo depois do valor, lista de itens,
+    "fizemos o pagamento" — vence a palavra de limite. A regra com particípio fica."""
+
+    def _some(self, frase, valor):
+        self.assertNotIn(valor, S.scrub(frase)[0], frase)
+
+    def _fica(self, frase, valor):
+        self.assertIn(valor, S.scrub(frase)[0], frase)
+
+    def test_pagamento_consumado_e_redigido(self):
+        for frase, valor in [("A caução de R$ 57 foi paga ontem por mim.", "R$ 57"),
+                             ("A caução de R$ 57 já foi paga.", "R$ 57"),
+                             ("A caução de R$ 57 já está paga.", "R$ 57"),
+                             ("A multa de R$ 20 foi quitada hoje cedo.", "R$ 20"),
+                             ("A taxa de R$ 15 foi cobrada do cliente ontem.", "R$ 15"),
+                             ("A franquia de R$ 400 foi paga pelo seguro.", "R$ 400"),
+                             ("A caução de R$ 57, paga ontem, ficou comigo.", "R$ 57"),
+                             ("A caução de R$ 57 (paga ontem) ficou comigo.", "R$ 57"),
+                             ("Foi paga a caução de R$ 57 ontem.", "R$ 57"),
+                             ("A caução que foi paga ontem era de R$ 57.", "R$ 57"),
+                             ("A multa de R$ 20 eu paguei ontem.", "R$ 20"),
+                             ("Já quitei a multa de R$ 20.", "R$ 20"),
+                             ("A loja devolveu a caução de R$ 180 ao cliente.", "R$ 180"),
+                             ("Fizemos o pagamento da caução de R$ 57 ontem.", "R$ 57"),
+                             ("O pagamento da caução de R$ 57 foi feito ontem.", "R$ 57"),
+                             ("Efetuei o pix da multa de R$ 20.", "R$ 20"),
+                             ("A caução de 57 reais foi paga ontem.", "57 reais")]:
+            self._some(frase, valor)
+
+    def test_lista_de_itens_pagos(self):
+        out = S.scrub("A caução de R$ 57 e a multa de R$ 20 foram pagas ontem.")[0]
+        self.assertNotIn("R$ 57", out)
+        self.assertNotIn("R$ 20", out)
+        out = S.scrub("Paguei a caução de R$ 57 e a multa de R$ 20.")[0]
+        self.assertNotIn("R$ 57", out)
+        self.assertNotIn("R$ 20", out)
+
+    def test_regra_com_participio_continua(self):
+        for frase, valor in [("A caução de R$ 180 deve ser paga na retirada.", "R$ 180"),
+                             ("A caução de R$ 180 é paga na retirada do instrumento.", "R$ 180"),
+                             ("A caução de R$ 180, paga na retirada, volta na entrega.", "R$ 180"),
+                             ("A taxa de R$ 15 será cobrada de quem atrasar.", "R$ 15"),
+                             ("A caução de R$ 180 é cobrada hoje em dia de todo cliente.", "R$ 180"),
+                             ("O pagamento da caução de R$ 180 é feito na retirada.", "R$ 180"),
+                             ("A caução de R$ 180 e a multa de R$ 20 são cobradas na retirada.", "R$ 20"),
+                             ("O teto de R$ 500 foi definido ontem pelo sócio.", "R$ 500"),
+                             ("Todo valor pago acima de R$ 500 exige nota fiscal.", "R$ 500"),
+                             ("Ficou combinado que o empréstimo do tabuleiro lunar exige caução de R$ 260.",
+                              "R$ 260")]:
+            self._fica(frase, valor)
+
+    def test_pagamento_de_outra_oracao_nao_desfaz_a_regra(self):
+        out = S.scrub("Limite de R$ 150 por peça, mas ontem gastei R$ 62 no táxi.")[0]
+        self.assertIn("R$ 150", out)
+        self.assertNotIn("R$ 62", out)
+        out = S.scrub("Paguei R$ 47 e o limite de R$ 920 vale para todos.")[0]
+        self.assertIn("R$ 920", out)
+        self.assertNotIn("R$ 47", out)
+
+    def test_verbo_no_inicio_da_frase_nao_vira_nome(self):
+        for frase in ("Foi paga a caução.", "Pode me lembrar mais tarde?", "Ficou combinado assim."):
+            self.assertNotIn("[PESSOA", S.scrub(frase)[0], frase)
+
+    def test_redigir_de_novo_da_o_mesmo_texto(self):
+        for frase in ("A caução de R$ 57 e a multa de R$ 20 foram pagas ontem.",
+                      "Paguei a caução de R$ 57 e a multa de R$ 20.",
+                      "A caução de R$ 57, paga ontem, ficou comigo."):
+            a = S.scrub(frase)[0]
+            self.assertEqual(S.scrub(a)[0], a, frase)
 
 
 class TestAvaliacaoMedida(unittest.TestCase):

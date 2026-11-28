@@ -140,6 +140,11 @@ _NOT_NAME = (_ROLES | _PLACE_PREP | _ARTICLE | _PERSON_PREP | {
     "nada", "sempre", "nunca", "tambem", "so", "ai", "la", "aqui", "muito", "pouco",
     "mais", "menos", "quem", "qual", "quais", "quanto", "quantos", "quanta", "quantas",
     "que", "porque", "cade", "primeiro", "segundo", "terceiro", "ultimo", "proximo",
+    # verbos que abrem frase ("Foi paga a caução", "Ficou combinado") — não são nome
+    "foi", "foram", "era", "eram", "sera", "seria", "serao", "vai", "vao", "tem", "tinha",
+    "teve", "tiveram", "fica", "ficou", "ficaram", "deu", "deram", "pode", "podem",
+    "estava", "estavam", "esta", "estao", "houve", "ha", "sao", "faz", "fez", "precisa",
+    "precisam", "deve", "devem", "chegou", "chegaram", "veio", "vieram", "falta", "faltou",
     # setores e coletivos ("Financeiro aprova", "Estoque confere") — não são pessoa
     "financeiro", "diretoria", "estoque", "sistema", "comercial", "compras", "vendas",
     "gerencia", "suporte", "atendimento", "logistica", "expedicao", "rh", "juridico",
@@ -154,7 +159,9 @@ _PAY = {"paguei", "pagou", "pagaram", "gastei", "gastou", "gastamos", "gastaram"
         "compramos", "transferi", "transferiu", "depositei", "depositou", "cobrou",
         "cobrei", "cobramos", "reembolsei", "reembolsou", "vendi", "vendeu",
         "desembolsei", "desembolsou", "devia", "deviam", "devendo", "divida", "emprestei",
-        "emprestou", "pagamos", "transferimos", "depositamos"}
+        "emprestou", "pagamos", "transferimos", "depositamos",
+        "quitei", "quitou", "quitamos", "quitaram", "devolvi", "devolveu", "devolveram",
+        "estornei", "estornou", "estornaram"}
 # Lugares que nunca são pessoa ("Brasília recebe a feira", "São Paulo pediu reforço"):
 # capitais, estados e cidades do DF/entorno mais citadas. Nomes que também são de pessoa
 # (Salvador, Vitória, Natal…) ficam de fora — esses passam pelo tratamento de homógrafo.
@@ -316,6 +323,81 @@ _LIMITE_DEPOIS = re.compile(r'\s*(?:(?:e|eh|fica|ficou|sera|vira|passa a ser|pas
 # de"): o valor é avulso, nunca vira constante só por uma palavra de limite DEPOIS dele
 _PAGAMENTO = {"pago", "pagamos", "pagar", "pagando", "mandei", "mandou", "fiz", "fez", "pix",
               "transferencia", "deposito", "boleto", "parcela", "aluguel", "salario"}
+# Pagamento JÁ FEITO dito na voz passiva ou com o verbo DEPOIS do valor: "a caução de R$ 57
+# foi paga ontem por mim", "a multa de R$ 20 eu paguei", "a caução de R$ 57, paga ontem".
+# É episódio, não regra — vence a palavra de limite. A regra fica: "é paga na retirada",
+# "deve ser paga", "será cobrada de quem atrasar" (presente/futuro/modal, sem "foi").
+_PART_PAGO = (r'(?:pag[oa]s?|quitad[oa]s?|transferid[oa]s?|depositad[oa]s?|devolvid[oa]s?|'
+              r'reembolsad[oa]s?|estornad[oa]s?|cobrad[oa]s?|debitad[oa]s?|descontad[oa]s?|'
+              r'recebid[oa]s?|gast[oa]s?)')
+_PASSIVA_PAGO = re.compile(r'\b(?:foi|foram|tinha sido|tinham sido|acabou de ser|acabaram de ser|'
+                           r'esta|estao|estava|estavam|ficou|ficaram)\s+'
+                           r'(?:[a-z]+\s+){0,2}?' + _PART_PAGO + r'\b')
+_PAGO_QUANDO = re.compile(r'\b' + _PART_PAGO + r'\s+(?:[a-z]+\s+){0,2}?'
+                          r'(?:ontem|anteontem|hoje(?!\s+em\s+dia)|passad[oa])\b')
+# o ATO de pagar por um meio: "fizemos o pagamento da caução", "efetuei o pix da multa",
+# "o pagamento ... foi feito ontem" — só quando o meio (pagamento, pix…) está na oração
+_MEIO = {"pagamento", "pix", "transferencia", "deposito", "quitacao", "ted", "doc"}
+_ATO_PAGO = re.compile(r'\b(?:fiz|fez|fizemos|fizeram|efetuei|efetuou|efetuamos|efetuaram|realizei|'
+                       r'realizou|realizamos|realizaram|mandei|mandou|mandamos|enviei|enviou|enviamos)\s+'
+                       r'(?:[a-z]+\s+){0,2}?(?:pagamento|pix|transferencia|deposito|quitacao|ted|doc)\b')
+_PASSIVA_ATO = re.compile(r'\b(?:foi|foram|ja foi|ja foram)\s+(?:[a-z]+\s+){0,2}?'
+                          r'(?:feit[oa]s?|efetuad[oa]s?|realizad[oa]s?|enviad[oa]s?|mandad[oa]s?)\b')
+_PAGUEI_DEPOIS = {"paguei", "pagamos", "quitei", "quitamos", "transferi", "transferimos",
+                  "depositei", "depositamos", "devolvi", "devolvemos", "reembolsei",
+                  "reembolsamos", "estornei", "recebi", "recebemos", "gastei", "gastamos",
+                  "pagou", "pagaram", "quitou", "quitaram", "devolveu", "devolveram", "estornou"}
+# limiar de FAIXA ("pago acima de R$ 1.000"): entre a passiva e o valor, faz da frase uma regra
+_FAIXA = {"acima", "abaixo", "ate", "partir", "maior", "menor", "superior", "inferior",
+          "excede", "exceder", "ultrapassa", "ultrapassar", "maximo", "minimo", "teto",
+          "limite", "faixa", "alcada"}
+# lista de itens pagos: "a caução de R$ 57 e a multa de R$ 20 foram pagas", "paguei a caução de
+# R$ 57 e a multa de R$ 20" — o verbo de um lado vale para os itens da lista
+_LISTA = re.compile(r'^\s*(?:,\s*|e\s+|mais\s+)(?:(?:a|o|as|os|da|do|das|dos)\s+)?'
+                    r'(?:caucao|fianca|multa|franquia|taxa|tarifa|mensalidade|diaria|parcela|'
+                    r'entrada|sinal)\s+(?:de\s+)?$')
+
+
+# fronteira de ORAÇÃO: o pagamento só desfaz a regra se estiver na mesma oração do valor
+# ("Limite de R$ 150 por peça, mas ontem gastei R$ 62" — o gasto é de outra oração). O "e"
+# conjunção corta; o "é" verbo (com acento) não.
+_ORACAO = re.compile(r'[,;:]|\be\b|\b(?:mas|por[eé]m|s[oó] que|entretanto|contudo|enquanto|embora)\b',
+                     re.I)
+
+
+def _oracao_antes(seg):
+    return re.findall(r"[a-z]+", deacc(_ORACAO.split(seg)[-1]))[-12:]
+
+
+def _pago_depois(depois_seg, seg=""):
+    """Pagamento consumado logo DEPOIS do valor, na mesma oração (até 8 palavras). Uma
+    aposição colada ao valor conta: "a caução de R$ 57, paga ontem, ficou comigo"."""
+    oracao = _ORACAO.split(depois_seg.lstrip(" ,("), 1)[0]
+    pal = re.findall(r"[a-z]+", deacc(oracao))[:8]
+    trecho = " ".join(pal)
+    if _PASSIVA_PAGO.search(trecho) or _PAGO_QUANDO.search(trecho) or _ATO_PAGO.search(trecho):
+        return True
+    if _PASSIVA_ATO.search(trecho) and (set(pal) | set(_oracao_antes(seg))) & _MEIO:
+        return True
+    for i, w in enumerate(pal):
+        if w in _PAGUEI_DEPOIS and not (i and pal[i - 1] in ("quem", "se")):
+            return True
+    return False
+
+
+def _pago_antes(seg):
+    """Pagamento consumado ANTES do valor, na mesma oração ("Foi paga a caução de R$ 57",
+    "já está paga a caução", "fizemos o pagamento da caução de"), desde que não haja limiar
+    de faixa entre ele e o valor ("pedido que já foi pago acima de R$ 1.000" é regra)."""
+    trecho = " ".join(_oracao_antes(seg))
+    m = None
+    for rx in (_PASSIVA_PAGO, _ATO_PAGO):
+        for x in rx.finditer(trecho):
+            if m is None or x.end() > m.end():
+                m = x
+    if not m:
+        return False
+    return not (set(trecho[m.end():].split()) & _FAIXA)
 
 
 def _redact_valor(text, mp, counts):
@@ -329,25 +411,41 @@ def _redact_valor(text, mp, counts):
     janela é contada em PALAVRAS (12 antes), e esta camada roda DEPOIS da de nomes —
     um nome longo trocado por [PESSOA#1] não muda o que cabe na janela.
     O limite também vale DEPOIS do valor, se antes não houver nada: "R$ 500 é o limite
-    para compras sem o sócio".
+    para compras sem o sócio". Pagamento consumado na mesma oração (voz passiva, verbo
+    depois do valor, "fizemos o pagamento") vence a palavra de limite.
     Devolve (texto, nº redigidos)."""
     todos = list(_VALOR.finditer(text))
-    out, last, n = [], 0, 0
+    info, last = [], 0
     for idx, m in enumerate(todos):
         if m.group(0).startswith("["):
-            out.append(text[last:m.end()])               # marcador antigo: fica como está
+            info.append(None)                            # marcador antigo: fica como está
             last = m.end()
             continue
         seg = re.split(r'[.!?;\n]', text[last:m.start()])[-1]
         antes = set(re.findall(r"[a-zà-ÿ]+", deacc(seg))[-12:])
         prox = todos[idx + 1].start() if idx + 1 < len(todos) else len(text)
         depois_seg = re.split(r'[.!?;\n]', text[m.end():prox])[0]
-        out.append(text[last:m.start()])
         politica = ((antes & _THRESH) and not (antes & _PAY)) or \
                    (not (antes & (_THRESH | _PAY | _PAGAMENTO)) and _LIMITE_DEPOIS.match(deacc(depois_seg))
                     and not set(re.findall(r"[a-z]+", deacc(depois_seg))) & _PAY)
-        if politica:
-            out.append(m.group(0))                       # constante de regra: preserva
+        info.append({"politica": bool(politica), "seg": seg, "depois": depois_seg,
+                     "pago": _pago_depois(depois_seg, seg) or _pago_antes(seg),
+                     "pay_antes": bool(antes & _PAY)})
+        last = m.end()
+    # lista de itens: o pagamento dito DEPOIS do último vale para os anteriores…
+    for i in range(len(info) - 2, -1, -1):
+        if info[i] and info[i + 1] and info[i + 1]["pago"] and _LISTA.match(deacc(info[i]["depois"])):
+            info[i]["pago"] = True
+    # …e o dito ANTES do primeiro vale para os seguintes
+    for i in range(1, len(info)):
+        if info[i] and info[i - 1] and (info[i - 1]["pago"] or info[i - 1]["pay_antes"]) \
+                and _LISTA.match(deacc(info[i]["seg"])):
+            info[i]["pago"] = True
+    out, last, n = [], 0, 0
+    for m, inf in zip(todos, info):
+        out.append(text[last:m.start()])
+        if inf is None or (inf["politica"] and not inf["pago"]):
+            out.append(m.group(0))                       # marcador antigo ou constante de regra
         else:
             key = m.group(0)
             if key not in mp:

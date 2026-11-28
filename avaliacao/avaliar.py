@@ -115,10 +115,11 @@ def avaliar(conjunto="desenvolvimento"):
             "antes_e_depois": evitado, "protecao": protecao, "regras_intactas": regras_intactas}
 
 
-def casuais_reservadas():
+def casuais_reservadas(arquivo="casuais_reservadas.json"):
     """Silêncio em conversa PESSOAL que usa palavras do trabalho (compra, telefone, fila,
     aprovação…), com TODAS as regras das conversas de exemplo aprovadas — o cenário mais
-    propenso a ruído. Conjunto congelado no git antes do ajuste (avaliacao/casuais_reservadas.json)."""
+    propenso a ruído. Conjuntos congelados no git antes do ajuste que medem:
+    avaliacao/casuais_reservadas.json (vida pessoal) e casuais_lazer_reservadas.json (lazer)."""
     with open(os.path.join(RAIZ, "fixtures", "conversas.json"), encoding="utf-8") as fh:
         conversas = json.load(fh)["conversas"]
     api = Api(Store(), RAIZ)
@@ -128,7 +129,7 @@ def casuais_reservadas():
             if it["kind"] in ("decisao", "regra"):
                 api.post("/api/approve", {"source_id": cap["source_id"], "version": cap["version"],
                                           "item_id": it["id"], "text": it["text"], "substitui": []})
-    with open(os.path.join(RAIZ, "avaliacao", "casuais_reservadas.json"), encoding="utf-8") as fh:
+    with open(os.path.join(RAIZ, "avaliacao", arquivo), encoding="utf-8") as fh:
         frases = json.load(fh)["frases"]
     ruido = [f for f in frases if api.post("/api/recall", {"prompt": f})[1]["hits"]]
     return {"n": len(frases), "silencio": len(frases) - len(ruido), "ruido": ruido}
@@ -158,11 +159,15 @@ def tabela(r):
 
 if __name__ == "__main__":
     if "casuais" in sys.argv:
-        r = casuais_reservadas()
-        print("| Conversa pessoal com palavras do trabalho fica em silêncio (reservado) | %s |"
-              % _pct(r["silencio"], r["n"]))
-        for f in r["ruido"]:
-            print("  [disparou]", f)
+        for arq, rotulo in (("casuais_reservadas.json", "vida pessoal"),
+                            ("casuais_lazer_reservadas.json", "lazer e entretenimento")):
+            if not os.path.exists(os.path.join(RAIZ, "avaliacao", arq)):
+                continue
+            r = casuais_reservadas(arq)
+            print("| Conversa pessoal com palavras do trabalho fica em silêncio · %s (reservado) | %s |"
+                  % (rotulo, _pct(r["silencio"], r["n"])))
+            for f in r["ruido"]:
+                print("  [disparou]", f)
         sys.exit(0)
     res = avaliar("reservados" if "reservados" in sys.argv else "desenvolvimento")
     if "--json" in sys.argv:

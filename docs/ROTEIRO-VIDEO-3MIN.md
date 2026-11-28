@@ -57,8 +57,8 @@ R$ 500."* → **Capturar texto colado** → **Guardar na memória**.
   (o texto diz o que troca). Mostre a caixa marcada e clique **Aprovar**.
   > "Mudou a regra. O sistema percebe que a nova **troca** a antiga — mas quem confirma sou eu."
 - Digite de novo `vou aprovar uma compra de R$ 800, pode?` → vem **só** a regra nova; abra.
-  > "Agora a mesma pergunta traz a regra **nova**: até mil, eu aprovo sozinho. A antiga não
-  > some — vai para o histórico, ligada à nova." (Role até o **Passo 4**: a de R$ 500 aparece
+  > "Agora a mesma pergunta traz a regra **nova**: o sócio só entra acima de mil, e R$ 800
+  > fica abaixo desse limite. A antiga não some — vai para o histórico, ligada à nova." (Role até o **Passo 4**: a de R$ 500 aparece
   > *superada · fora da busca*, com *substituída por*.)
 
 ## 2:35 – 3:00 · Fechamento

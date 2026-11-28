@@ -92,8 +92,15 @@
   cima*, *R$ 200 ou mais*) — *"Fiz um pix de R$ 47 até as 18h"* e *"Eu pago R$ 1.200 de
   aluguel até o dia 10"* continuam pagamento. Na dúvida, esconde: em *"como paguei a diarista,
   o teto fica em R$ 300"* o verbo de pagamento na mesma frase vence e o 300 é redigido (a
-  prévia mostra; a pessoa pode reescrever a regra sem o pagamento). Responde a *"como
-  diferenciar pagamento particular de limite da regra?"*.
+  prévia mostra; a pessoa pode reescrever a regra sem o pagamento). O pagamento **já feito**
+  também vence quando vem **depois** do valor ou na **voz passiva**, na mesma oração: *"a
+  caução de R$ 57 foi paga ontem por mim"*, *"já está paga"*, *"a multa de R$ 20 eu paguei"*,
+  *"a caução de R$ 57, paga ontem"*, *"fizemos o pagamento da caução de R$ 57"*, e uma lista
+  de itens pagos (*"a caução de R$ 57 e a multa de R$ 20 foram pagas"*). A regra com
+  particípio fica: *"é paga na retirada"*, *"deve ser paga"*, *"será cobrada de quem
+  atrasar"* (presente, futuro ou dever, sem *foi*). Um pagamento em **outra oração** não
+  desfaz a regra: em *"Limite de R$ 150 por peça, mas ontem gastei R$ 62"* o 150 fica.
+  Responde a *"como diferenciar pagamento particular de limite da regra?"*.
 
 ## Limite honesto
 
