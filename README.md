@@ -87,7 +87,7 @@ python3 avaliacao/avaliar.py reservados    # pet shop fictício (conjunto reserv
 ```
 
 Dois domínios que a demo **não** usa, com regras, perguntas, conversa casual e frases para
-proteger, escritos **antes** das correções e congelados no commit `b48889c`. O script passa
+proteger, escritos **antes** das correções e congelados no commit `91b2477`. O script passa
 pelo mesmo caminho da página (captura → aprovação sem editar → busca). Os números saem
 como saírem — inclusive os zeros dos limites declarados.
 
@@ -107,7 +107,7 @@ como saírem — inclusive os zeros dos limites declarados.
 | Proteção · documento e contato | 8/8 (100%) | 4/4 (100%) |
 | Proteção · infraestrutura | 2/2 (100%) | — |
 
-Antes das correções de 28/11 (commit `4c763d4`), o conjunto reservado dava 15/16 (94%)
+Antes das correções de 28/11 (commit `db9e685`), o conjunto reservado dava 15/16 (94%)
 nas perguntas, 5/6 nos nomes com sinal e 1/2 nos valores de regra. Medir essa linha de
 base foi o único uso dele. A lavanderia, sim, guiou correções (radicais das palavras,
 preço de tabela). As três perguntas que ela ainda erra pedem sinônimo (*úmido × seco*,

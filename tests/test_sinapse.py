@@ -848,7 +848,7 @@ class TestModoNavegador(unittest.TestCase):
 
 
 class TestTituloDescarteEAprovacaoFiel(unittest.TestCase):
-    """Rodada c5dbdfa: o título gravado é o conferido; o descarte persiste no navegador;
+    """Auditoria de 28/11 (versão 77c8bc2): o título gravado é o conferido; o descarte persiste no navegador;
     o cartão aprovado mostra o texto como foi gravado."""
 
     BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
