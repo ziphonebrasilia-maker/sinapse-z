@@ -848,7 +848,7 @@ class TestModoNavegador(unittest.TestCase):
 
 
 class TestTituloDescarteEAprovacaoFiel(unittest.TestCase):
-    """Auditoria de 28/11 (versão 77c8bc2): o título gravado é o conferido; o descarte persiste no navegador;
+    """Auditoria de 28/11 (versão 6f27163): o título gravado é o conferido; o descarte persiste no navegador;
     o cartão aprovado mostra o texto como foi gravado."""
 
     BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1224,7 +1224,7 @@ class TestPenteFino28(unittest.TestCase):
 
 
 class TestDestinoDaPrevia(unittest.TestCase):
-    """Auditoria de 28/11 (680452b): editar o título DENTRO da prévia mudava o destino
+    """Auditoria de 28/11 (versão cefd5a2): editar o título DENTRO da prévia mudava o destino
     (conversa nova × versão de uma existente) sem a tela avisar. Agora a prévia recalcula
     e o servidor só grava no destino que a tela mostrou."""
 
