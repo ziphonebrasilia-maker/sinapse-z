@@ -7,6 +7,7 @@
 const H = {"Content-Type": "application/json", "X-Sinapse-Lab": "local-demo"};
 const PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js";
 const CHAVE_ESTADO = "sinapse-demo-estado-v1";
+let ESTADO_SALVO = null;          // último estado gravado no localStorage deste navegador
 const NO_NAVEGADOR = (() => {
   const q = new URLSearchParams(location.search).get("modo");
   if (q === "navegador") return true;
@@ -42,7 +43,7 @@ async function iniciarPython() {
   py.FS.mkdirTree("/estado");
   try {                                            // o que você aprovou antes, neste navegador
     const salvo = localStorage.getItem(CHAVE_ESTADO);
-    if (salvo) py.FS.writeFile("/estado/estado.json", salvo);
+    if (salvo) { py.FS.writeFile("/estado/estado.json", salvo); ESTADO_SALVO = salvo; }
   } catch (e) { /* sem armazenamento local: segue só em memória */ }
   py.runPython([
     "import sys",
@@ -57,9 +58,17 @@ async function iniciarPython() {
 const PRONTO = NO_NAVEGADOR ? iniciarPython() : null;
 if (PRONTO) PRONTO.catch(e => aviso("✗ Não foi possível iniciar a demo: " + e.message + ". Recarregue a página.", "erro"));
 
+// Grava no navegador TODA mudança do estado, logo após cada chamada — sem lista de rotas
+// (uma lista esquecia o descarte). Compara com o último salvo: só escreve se mudou.
 function salvarEstado(py) {
-  try { localStorage.setItem(CHAVE_ESTADO, py.FS.readFile("/estado/estado.json", {encoding: "utf8"})); }
-  catch (e) { /* sem armazenamento local */ }
+  let atual;
+  try { atual = py.FS.readFile("/estado/estado.json", {encoding: "utf8"}); }
+  catch (e) { return; }                            // nada gravado ainda
+  if (atual === ESTADO_SALVO) return;
+  try { localStorage.setItem(CHAVE_ESTADO, atual); ESTADO_SALVO = atual; }
+  catch (e) {
+    aviso("⚠ Este navegador não deixou salvar: o que você fez vale só até recarregar a página.", "erro");
+  }
 }
 
 async function api(path, body) {
@@ -67,7 +76,7 @@ async function api(path, body) {
     const {py, API} = await PRONTO;
     const metodo = body === undefined ? "GET" : "POST";
     const {status, body: data} = JSON.parse(API.chamar_json(metodo, path, body === undefined ? "" : JSON.stringify(body)));
-    if (status < 400 && (path === "/api/capture" || path === "/api/approve")) salvarEstado(py);
+    if (metodo === "POST") salvarEstado(py);
     if (status >= 400) throw new Error(data.error || ("Erro " + status));
     return data;
   }
@@ -137,19 +146,36 @@ async function loadFixtures() {
   capSel.innerHTML = FIX.map((c, i) => `<option value="${i}">${esc(c.title)}</option>`).join("");
 }
 
-// PRÉVIA: o texto já protegido e os candidatos, ANTES de qualquer gravação. A pessoa
-// confere e pode editar; só "Guardar na memória" grava. O que a heurística deixar
-// escapar, ela vê aqui.
-function renderPrevia(prev, payload) {
+// PRÉVIA: o título e o texto já protegidos e os candidatos, ANTES de qualquer gravação.
+// A pessoa confere e pode editar; só "Guardar na memória" grava — e grava EXATAMENTE o
+// que está nos campos da prévia. Mudar o formulário de origem depois de abrir a prévia
+// a invalida (é preciso conferir de novo).
+let previaAberta = null;   // origem da prévia aberta: "exemplo" | "colada" | null
+
+function invalidarPrevia(origem) {
+  if (previaAberta !== origem) return;
+  previaAberta = null;
+  capSanit.innerHTML = "";
+  capItems.innerHTML = "";
+  capItems.append(el("div", "state no",
+    "✎ Você mudou a conversa depois de abrir a prévia. Nada foi guardado. Clique em " +
+    "Capturar de novo para conferir a versão nova."));
+}
+
+function renderPrevia(prev, payload, origem) {
   capSanit.innerHTML =
     `<span class="pill">infra <b>${prev.sanit.infra}</b></span>` +
     `<span class="pill">PII <b>${prev.sanit.pii}</b></span>` +
     `<span class="pill">nomes <b>${prev.sanit.nomes}</b></span>`;
   capItems.innerHTML = "";
+  previaAberta = origem;
   const box = el("div", "previa");
   box.append(el("div", "previa-h",
-    "👁 Prévia — <b>nada foi guardado ainda</b>. Este é o texto já protegido. Se algo " +
-    "sensível escapou, edite aqui antes de guardar."));
+    "👁 Prévia — <b>nada foi guardado ainda</b>. Este é o título e o texto já protegidos, " +
+    "exatamente como serão gravados. Se algo sensível escapou, edite aqui antes de guardar."));
+  box.append(el("div", "previa-lbl", "título da conversa (é este que será gravado)"));
+  const tit = el("input", "previa-tit"); tit.type = "text"; tit.value = prev.title; tit.spellcheck = false;
+  box.append(tit);
   const campos = prev.messages.map((m, i) => {
     box.append(el("div", "previa-lbl", `turno ${i + 1} · ${m.role === "user" ? "você" : "assistente"}`));
     const ta = el("textarea"); ta.rows = 2; ta.value = m.text; ta.spellcheck = false;
@@ -157,9 +183,12 @@ function renderPrevia(prev, payload) {
     return {role: m.role, ta};
   });
   const props = prev.items.filter(it => it.kind === "decisao" || it.kind === "regra");
+  const pend = props.filter(it => it.status !== "aprovado" && it.status !== "descartado").length;
+  const aprov = props.filter(it => it.status === "aprovado").length;
+  const desc = props.filter(it => it.status === "descartado").length;
+  const ja = [aprov ? `${aprov} já aprovado(s)` : "", desc ? `${desc} já descartado(s)` : ""].filter(Boolean);
   box.append(el("div", "previa-lbl", props.length
-    ? `Candidatos que vão para a revisão: ${props.length}` +
-      (prev.items.some(it => it.status === "aprovado") ? " (alguns já aprovados antes)" : "")
+    ? `Candidatos para sua revisão: ${pend}` + (ja.length ? ` · ${ja.join(" · ")} antes` : "")
     : "Nenhuma decisão ou regra detectada — nada vai virar conhecimento."));
   const row = el("div", "row");
   const ok = el("button", "primary", "Guardar na memória");
@@ -167,20 +196,29 @@ function renderPrevia(prev, payload) {
   const st = el("div", "state no", "");
   ok.addEventListener("click", async () => {
     try {
-      const res = await api("/api/capture", {source_id: payload.source_id, title: payload.title,
+      const titulo = tit.value.trim() || "Conversa sem título";
+      let sid = payload.source_id;
+      if (origem === "colada" && titulo !== prev.title) {
+        // título corrigido na prévia: a conversa colada passa a se chamar assim (o mesmo
+        // título continua a mesma conversa) e o formulário acompanha a correção.
+        sid = "colada:" + titulo;
+        document.getElementById("liv-tit").value = titulo;
+      }
+      const res = await api("/api/capture", {source_id: sid, title: titulo,
         messages: campos.map(c => ({role: c.role, text: c.ta.value}))});
+      previaAberta = null;
       renderItems(res);
     } catch (e) { st.textContent = e.message; }
   });
-  cancelar.addEventListener("click", () => { capItems.innerHTML = ""; capSanit.innerHTML = ""; });
+  cancelar.addEventListener("click", () => { previaAberta = null; capItems.innerHTML = ""; capSanit.innerHTML = ""; });
   row.append(ok, cancelar);
   box.append(row, st);
   capItems.append(box);
 }
 
-async function previaDe(payload) {
-  try { renderPrevia(await api("/api/preview", payload), payload); }
-  catch (e) { capItems.innerHTML = `<span class="held">${esc(e.message)}</span>`; }
+async function previaDe(payload, origem) {
+  try { renderPrevia(await api("/api/preview", payload), payload, origem); }
+  catch (e) { previaAberta = null; capItems.innerHTML = `<span class="held">${esc(e.message)}</span>`; }
 }
 
 function renderItems(res) {
@@ -198,9 +236,12 @@ function renderItems(res) {
     const aprovavel = it.kind === "decisao" || it.kind === "regra";
     const card = el("div", "item");
     const origem = it.origem === "fala" ? " · detectada na fala" : "";
+    // aprovado: o destaque é o texto que VALE (o aprovado, já protegido), não a proposta
+    const vale = it.status === "aprovado" && it.approved_text ? it.approved_text : it.text;
     card.innerHTML =
       `<span class="kind ${it.kind}">${it.kind}</span>` +
-      `<div class="txt">${esc(it.text)}</div>` +
+      `<div class="txt">${esc(vale)}</div>` +
+      (vale !== it.text ? `<div class="meta">proposta original: “${esc(it.text)}”</div>` : "") +
       `<div class="quote">turno ${it.turn}${origem} · “${esc(it.quote)}”</div>`;
     if (!aprovavel) {
       card.append(el("div", "state no", "ideia/pendência não vira conhecimento aprovado"));
@@ -248,10 +289,17 @@ function renderItems(res) {
       btn.addEventListener("click", async () => {
         try {
           const substitui = marcas.filter(x => x.checked).map(x => x.value);
+          const digitado = inp.value;
           const r = await api("/api/approve", {source_id: res.source_id, version: res.version,
-                                               item_id: it.id, text: inp.value, substitui});
+                                               item_id: it.id, text: digitado, substitui});
+          // mostra o que de fato foi gravado (a aprovação também passa pela proteção)
+          if (r.approved_text) {
+            inp.value = r.approved_text;
+            card.querySelector(".txt").textContent = r.approved_text;
+          }
           card.classList.add("approved"); st.className = "state";
           st.textContent = "✓ aprovado — virou conhecimento" +
+            (r.approved_text && r.approved_text !== digitado.trim() ? " · gravado já protegido, como mostrado acima" : "") +
             (r.substitui && r.substitui.length ? ` · ${r.substitui.length} regra(s) antiga(s) foi(ram) para o histórico` : "");
           btn.disabled = true; desc.disabled = true; inp.disabled = true; marcas.forEach(x => { x.disabled = true; });
           loadVault();
@@ -265,9 +313,13 @@ function renderItems(res) {
 
 document.getElementById("cap-go").addEventListener("click", async () => {
   try {
-    await previaDe(FIX[parseInt(capSel.value, 10)]);
+    await previaDe(FIX[parseInt(capSel.value, 10)], "exemplo");
   } catch (e) { capItems.innerHTML = `<span class="held">${esc(e.message)}</span>`; }
 });
+// mexeu na origem depois de abrir a prévia → a prévia deixa de valer
+capSel.addEventListener("change", () => invalidarPrevia("exemplo"));
+["liv-tit", "liv-txt"].forEach(id =>
+  document.getElementById(id).addEventListener("input", () => invalidarPrevia("colada")));
 // conversa colada pelo próprio usuário: cada linha = uma fala dele; o mesmo título
 // continua a mesma conversa (gera nova versão, preservando aprovações).
 document.getElementById("liv-go").addEventListener("click", async () => {
@@ -276,7 +328,7 @@ document.getElementById("liv-go").addEventListener("click", async () => {
     const linhas = document.getElementById("liv-txt").value.split("\n").map(s => s.trim()).filter(Boolean);
     if (!linhas.length) throw new Error("Cole ao menos uma fala.");
     await previaDe({source_id: "colada:" + title, title,
-                    messages: linhas.map(text => ({role: "user", text}))});
+                    messages: linhas.map(text => ({role: "user", text}))}, "colada");
   } catch (e) { capItems.innerHTML = `<span class="held">${esc(e.message)}</span>`; }
 });
 
@@ -363,7 +415,8 @@ rcPlay.addEventListener("click", async () => {
   for (const m of CONVERSA) { await onMessage(m); await sleep(1100); }
   rcPlay.disabled = false;
 });
-document.getElementById("rc-clear").addEventListener("click", () => { rcLog.innerHTML = ""; });
+// Limpar = conversa nova: apaga a tela E esquece o assunto da pergunta anterior.
+document.getElementById("rc-clear").addEventListener("click", () => { rcLog.innerHTML = ""; ultimoAssunto = null; });
 rcIn.addEventListener("keydown", e => {
   if (e.key === "Enter") { onMessage(rcIn.value); rcIn.value = ""; }
 });

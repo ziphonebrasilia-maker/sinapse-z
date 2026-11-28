@@ -288,8 +288,10 @@ class Store:
                 raise ValueError("Ideias e pendências não viram conhecimento aprovado.")
             if item["status"] == "aprovado":
                 if item.get("approved_text") == approved:
-                    return {"approved": True, "duplicate": True}
+                    return {"approved": True, "duplicate": True, "approved_text": approved}
                 raise ValueError("Aprovação preservada. Reabra a versão atual.")
+            if item["status"] == "descartado":
+                raise ValueError("Item descartado; para aproveitá-lo, proponha-o de novo na conversa.")
             item.update(status="aprovado", approved_text=approved,
                         reviewer=actor, approved_at=_now())
             novo = note_id(sid, version, item_id)
@@ -305,7 +307,7 @@ class Store:
                                        "nova": novo, "at": item["approved_at"]})
             self._persist(data)
             self.data = data
-            return {"approved": True, "duplicate": False, "id": novo,
+            return {"approved": True, "duplicate": False, "id": novo, "approved_text": approved,
                     "substitui": [x for x in substitui if x != novo]}
 
     # -- leitura --------------------------------------------------------- #

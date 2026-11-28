@@ -27,18 +27,23 @@ Mostre a caixa já preenchida e clique **Sanitizar**.
   decide por **sinais de contexto**: *a Vitória pediu* é pessoa → redige; *em Vitória* é
   lugar → preserva; *uma vitória* é substantivo → preserva."
 - Aponte os contadores: **infra / PII / nomes / portão**. "CPF, telefone, IP e caminho
-  saem; o que o portão não garantir limpo é **retido** em vez de entrar."
+  saem; o resíduo ou a ambiguidade que o portão **reconhece** é **retido** em vez de entrar.
+  O que ele não reconhece, eu vejo na prévia antes de guardar."
 - **Frase de efeito:** "Privacidade não é apagar tudo — é entender o que é pessoa."
 
 ## Passo 2 — Captura e revisão humana (60s)
 
 Escolha **"Brainstorm TecnoFácil — distribuição de leads"** e clique **Capturar**.
 
+- Aparece a **prévia**: "Nada foi guardado ainda. Este é o título e o texto já protegidos,
+  exatamente como vão ser gravados. Se algo escapou, eu corrijo aqui." Clique **Guardar na
+  memória**.
 - "O sistema leu a conversa e marcou candidatos sozinho: uma **Decisão** e uma **Regra**.
   Mas **nada vira conhecimento automático**." Aponte: ideia e pendência **não** têm botão
   de aprovar.
-- Clique **Aprovar** na Decisão. "Eu, humano, aprovei. Só agora virou memória." (a nota
-  fica verde e cai no **Cofre**, passo 4).
+- Clique **Aprovar** na Decisão. "A conversa ficou salva neste navegador. Agora que eu
+  aprovei, esta decisão passa a valer na busca." (a nota fica verde e cai no **Cofre**,
+  passo 4).
 - **Seja preciso:** quem marca os candidatos é uma **regra fixa** que varre linhas
   `Decisão:/Regra:` — **não** há IA escolhendo. A IA é só o interlocutor da conversa.
 - **Frase de efeito:** "O sistema marca candidatos por regra; quem decide o que vira
@@ -68,8 +73,8 @@ Clique **▶ Rodar conversa de exemplo** e deixe correr — **não toque em nada
 
 ## Passo 4 — Cofre (20s)
 
-Clique **Atualizar cofre**. "Aqui está o conhecimento, com **estado** (consolidado ou
-candidato) e **fonte**. Inclui a decisão que acabei de aprovar na frente de vocês."
+Clique **Atualizar cofre**. "Aqui está o conhecimento, com **estado** (consolidado,
+candidato ou superada) e **fonte**. Inclui a decisão que acabei de aprovar na frente de vocês."
 
 ---
 
@@ -85,8 +90,10 @@ candidato) e **fonte**. Inclui a decisão que acabei de aprovar na frente de voc
 
 - **"Usa IA/LLM?"** — "Não no laço da demo. A sanitização e o recall são determinísticos
   (regra + léxico), auditáveis e sem custo. O LLM é o interlocutor da conversa, fora daqui."
-- **"E se escapar um nome?"** — "O portão é **fail-closed**: na dúvida, retém para revisão,
-  não deixa passar. E o mapa reverso nunca é gravado."
+- **"E se escapar um nome?"** — "Pode escapar: um nome **sem nenhum sinal** de pessoa o
+  detector não reconhece. Por isso existe a **prévia**: eu vejo o título e cada fala já
+  protegidos e corrijo antes de guardar. O portão retém o que ele **reconhece** como
+  resíduo ou ambíguo. E o mapa reverso nunca é gravado."
 - **"Dá pra enganar o homógrafo?"** — "Dá, é heurística — por isso o portão retém o
   ambíguo conhecido e o humano é o backstop final. A demo mostra os três casos de Vitória."
 - **"Por que silêncio importa?"** — "Porque uma memória que responde a tudo ninguém usa.
@@ -100,7 +107,7 @@ candidato) e **fonte**. Inclui a decisão que acabei de aprovar na frente de voc
 
 ## Checklist antes de subir ao palco
 
-- [ ] `python3 -m unittest discover -s tests -v` → 92 OK.
+- [ ] `python3 -m unittest discover -s tests -v` → 99 OK.
 - [ ] A demo online abre e mostra "Pronto" (e, de reserva, `python3 server.py` sobe local).
 - [ ] Testei os 4 passos no navegador.
 - [ ] `python3 demo.py` funciona (plano B).

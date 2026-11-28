@@ -847,6 +847,102 @@ class TestModoNavegador(unittest.TestCase):
         self.assertNotIn('src="/app.js"', html)
 
 
+class TestTituloDescarteEAprovacaoFiel(unittest.TestCase):
+    """Rodada c5dbdfa: o título gravado é o conferido; o descarte persiste no navegador;
+    o cartão aprovado mostra o texto como foi gravado."""
+
+    BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    def _js(self):
+        with open(os.path.join(self.BASE, "web", "app.js"), encoding="utf-8") as fh:
+            return fh.read()
+
+    def test_titulo_corrigido_na_previa_e_o_que_fica_gravado(self):
+        from sinapse.api import Api
+        p = os.path.join(tempfile.mkdtemp(), "estado.json")
+        a = Api(Store(p), self.BASE)
+        bruto = {"source_id": "colada:Planejamento — Rosimar Tavela",
+                 "title": "Planejamento — Rosimar Tavela",
+                 "messages": [{"role": "user", "text": "Regra: Conferir as cascas do canteiro antes da coleta."}]}
+        st, prev = a.post("/api/preview", bruto)
+        self.assertEqual(st, 200)
+        self.assertIn("Rosimar", prev["title"])          # nome sem sinal: aparece na prévia
+        self.assertFalse(os.path.exists(p))               # a prévia não grava nada
+        # o que a página envia ao clicar Guardar: os campos da prévia, com o título corrigido
+        st, cap = a.post("/api/capture", {"source_id": "colada:Planejamento do viveiro",
+                                          "title": "Planejamento do viveiro",
+                                          "messages": prev["messages"]})
+        self.assertEqual(st, 200)
+        it = cap["items"][0]
+        a.post("/api/approve", {"source_id": cap["source_id"], "version": cap["version"],
+                                "item_id": it["id"], "text": it["text"]})
+        with open(p, encoding="utf-8") as fh:
+            self.assertNotIn("Rosimar", fh.read())       # nem no arquivo de estado
+        st, r = a.post("/api/recall", {"prompt": "Como conferir as cascas do canteiro?"})
+        self.assertTrue(r["hits"])
+        self.assertEqual(r["hits"][0]["titulo"], "Planejamento do viveiro")
+        self.assertNotIn("Rosimar", repr(r))
+        st, n = a.post("/api/note", {"id": r["hits"][0]["id"]})
+        self.assertNotIn("Rosimar", repr(n))
+        self.assertNotIn("Rosimar", repr(a.get("/api/vault")))
+
+    def test_guardar_sem_editar_a_previa_equivale_a_capturar_o_bruto(self):
+        from sinapse.api import Api
+        a = Api(Store(), self.BASE)
+        bruto = {"source_id": "s", "title": "Triagem — a gerente Dalva pediu",
+                 "messages": [{"role": "user", "text": "A gerente Dalva pediu. Regra: Separar os tubetes rachados."}]}
+        _, prev = a.post("/api/preview", bruto)
+        _, c1 = a.post("/api/capture", {"source_id": "s", "title": prev["title"], "messages": prev["messages"]})
+        _, c2 = a.post("/api/capture", bruto)
+        self.assertTrue(c2["duplicate"])                  # mesma versão: a sanitização é idempotente
+        self.assertEqual(c1["version"], c2["version"])
+
+    def test_pagina_grava_o_que_esta_na_previa_e_invalida_se_a_origem_muda(self):
+        js = self._js()
+        self.assertIn("title: titulo", js)                # Guardar usa o campo de título da prévia
+        self.assertIn('invalidarPrevia("colada")', js)    # mexer no formulário invalida a prévia
+        self.assertIn('invalidarPrevia("exemplo")', js)
+        self.assertNotRegex(js, r"title:\s*payload\.title")
+
+    def test_pagina_salva_o_estado_depois_de_toda_chamada_sem_lista_de_rotas(self):
+        js = self._js()
+        self.assertIn('if (metodo === "POST") salvarEstado(py);', js)
+        self.assertNotRegex(js, r'path === "/api/(capture|approve|discard)"')
+
+    def test_descarte_persiste_e_volta_como_descartado_apos_recarregar(self):
+        from sinapse.api import Api
+        p = os.path.join(tempfile.mkdtemp(), "estado.json")
+        conv = {"source_id": "colada:Triagem dos tubetes", "title": "Triagem dos tubetes",
+                "messages": [{"role": "user", "text": "Regra: Separar os tubetes rachados na bandeja cinza."}]}
+        a = Api(Store(p), self.BASE)
+        _, cap = a.post("/api/capture", conv)
+        a.post("/api/discard", {"source_id": cap["source_id"], "version": 1, "item_id": cap["items"][0]["id"]})
+        b = Api(Store(p), self.BASE)                      # "recarregar": novo processo, mesmo arquivo
+        _, prev = b.post("/api/preview", conv)
+        self.assertEqual(prev["items"][0]["status"], "descartado")
+        _, cap2 = b.post("/api/capture", conv)
+        self.assertEqual(cap2["items"][0]["status"], "descartado")
+        st, err = b.post("/api/approve", {"source_id": cap2["source_id"], "version": cap2["version"],
+                                          "item_id": cap2["items"][0]["id"], "text": "Separar os tubetes"})
+        self.assertEqual(st, 400)                         # a API também não aprova o descartado
+        _, r = b.post("/api/recall", {"prompt": "Onde separar os tubetes rachados?"})
+        self.assertFalse([h for h in r["hits"] if h["id"].startswith(cap["source_id"])])
+
+    def test_aprovacao_devolve_o_texto_como_foi_gravado(self):
+        st = Store()
+        cap = st.capture({"source_id": "x", "title": "Saída de placas",
+                          "messages": [{"role": "user", "text": "Regra: Conferir o lote de resina das placas."}]})
+        r = st.review(cap["source_id"], 1, cap["items"][0]["id"],
+                      "A gerente Florinda confere o lote de resina das placas no retorno.")
+        self.assertNotIn("Florinda", r["approved_text"])  # nome acrescentado na edição sai protegido
+        self.assertIn("[PESSOA#", r["approved_text"])
+        self.assertEqual(r["approved_text"], st.notes()[0]["corpo"])   # a tela mostra o que ficou
+        self.assertIn("r.approved_text", self._js())
+
+    def test_limpar_a_conversa_esquece_o_assunto_anterior(self):
+        self.assertRegex(self._js(), r'rc-clear"\)\.addEventListener\("click", \(\) => \{[^}]*ultimoAssunto = null')
+
+
 def _count_tests():
     loader = unittest.TestLoader()
     base = os.path.dirname(os.path.abspath(__file__))

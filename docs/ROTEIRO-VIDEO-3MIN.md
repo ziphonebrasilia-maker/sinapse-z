@@ -27,14 +27,16 @@
    > "Repare em três coisas. **Marcela** é nome de pessoa — virou `[PESSOA]`. O **R$ 47**
    > que eu paguei é um gasto particular — virou `[VALOR]`. Mas o **R$ 500** **fica**: é o
    > limite da regra. Se eu apagasse esse valor, a memória não serviria pra nada. É decidir
-   > por **contexto**. E é heurística: o que ela não reconhecer, eu ainda vejo na revisão."
+   > por **contexto**. E é heurística: o que ela não reconhecer, eu vejo na prévia antes de
+   > guardar."
 2. No Passo 3, digite `vou aprovar uma compra de R$ 800, pode?` → **🤫 silêncio**.
    > "Antes de eu aprovar, o sistema não sabe nada disso."
 3. No Passo 2, escolha *"política de aprovação de compras"* e clique **Capturar** → aparece a
    **prévia**. Clique **Guardar na memória** e depois **Aprovar** na Decisão.
-   > "Antes de guardar, eu vejo o texto já protegido — nada vai pra memória sem eu conferir.
-   > O sistema marcou a decisão por **regra fixa**, não é IA escolhendo. **Eu** aprovo. Só
-   > agora virou memória."
+   > "Antes de guardar, eu confiro o título e as falas já protegidos — é exatamente isso que
+   > vai ser gravado. Clico em Guardar: a conversa fica salva neste navegador. O sistema
+   > marcou a decisão por **regra fixa**, não é IA escolhendo. Quando **eu** aprovo, ela
+   > passa a valer na busca."
 
 ## 1:00 – 2:20 · Lembrar na hora certa e evitar o erro (Passo 3)
 

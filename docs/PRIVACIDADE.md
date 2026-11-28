@@ -6,10 +6,13 @@
    inventados. Nenhum dado pessoal real aparece (regra 6.9 do Hack Brasil).
 2. **Sanitização antes de guardar, e prévia antes da primeira gravação.** Toda mensagem
    passa por `sanitize.scrub` antes de qualquer armazenamento. Na interface, capturar mostra
-   primeiro uma **prévia** do texto já protegido (`/api/preview`, que não grava nada); a
-   pessoa confere, pode editar o que escapou, e só então clica em *Guardar na memória*.
-   Assim, o que a heurística não reconhecer é visto por um humano **antes** de chegar ao
-   armazenamento.
+   primeiro uma **prévia** do **título** e de **cada fala** já protegidos (`/api/preview`,
+   que não grava nada); a pessoa confere, pode editar o que escapou, e só então clica em
+   *Guardar na memória*. É gravado **exatamente** o que está nos campos da prévia (de novo
+   sanitizado); mudar a conversa de origem depois de abrir a prévia a **invalida** e pede
+   nova conferência. Assim, o que a heurística não reconhecer é visto por um humano
+   **antes** de chegar ao armazenamento. O texto de aprovação também passa pela proteção, e
+   o cartão aprovado mostra o texto **como foi gravado**.
 3. **Mapa reverso nunca sai.** O mapa `[PESSOA#1] → nome original` existe só em memória,
    para o antes/depois, e é descartado ao fim do pedido. **Nunca** é gravado nem enviado
    (`server.py` remove o campo antes de responder a `/api/sanitize`). Numa captura, um mapa
@@ -63,14 +66,17 @@ A camada de nome é **heurística**, e erra **para o lado de reter** (fail-close
   quando é uma **empresa** (*Google avisou* → `[PESSOA]`) — a demo colapsa pessoa/empresa
   num só rótulo; é o lado seguro.
 - **Sigla ALL-CAPS** (CPF, PIX, IP) **não** é tratada como nome, e um nome Titlecase **sem
-  sinal** (p. ex. *Obrigado João*) **pode passar** — por isso a **revisão humana** é o
-  backstop final antes de qualquer nota, e o **portão** retém o homógrafo ambíguo.
+  sinal** (p. ex. *Fechar o caixa. Rosimar Tavela.*, ou num título como *Planejamento —
+  Rosimar Tavela*) **pode passar** — por isso a **prévia** (título e falas) é o backstop
+  humano antes da primeira gravação, e o **portão** retém o homógrafo ambíguo.
 - **O que é gravado na captura é o texto JÁ sanitizado**, não o bruto — há teste que lê o
   arquivo de estado logo após a captura, antes de qualquer aprovação. Mas a cobertura é só
-  tão boa quanto a heurística: um nome Titlecase **sem nenhum sinal** (ex.: *Obrigado,
-  João*) ou um valor sem verbo de pagamento perto de uma palavra de limite pode escapar e
-  ser gravado sanitizado-porém-incompleto no *estado* (e no arquivo, se `--state`). O portão barra o que
-  deixa resíduo estruturado ou homógrafo ambíguo; o resto depende da **revisão humana antes
-  do cofre**. Por isso "guardar sem vazar" é uma propriedade **do que o detector cobre**, não
-  uma garantia universal — e as construções cobertas estão listadas acima.
+  tão boa quanto a heurística: um nome Titlecase **sem nenhum sinal** (ex.: *Rosimar
+  Tavela* sozinho no fim de uma fala) ou um valor sem verbo de pagamento perto de uma
+  palavra de limite pode escapar; se a pessoa **não** corrigir na prévia, ele é gravado
+  sanitizado-porém-incompleto no *estado* (e no arquivo, se `--state`). O portão barra o que
+  deixa resíduo estruturado ou homógrafo ambíguo; o resto depende da **revisão humana na
+  prévia**. Por isso "guardar sem vazar" é uma propriedade **do que o detector cobre mais o
+  que a pessoa confere**, não uma garantia universal — e as construções cobertas estão
+  listadas acima.
 - Não há **NER** nem dependência externa: é regra + léxico, auditável e sem custo.

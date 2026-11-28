@@ -79,11 +79,16 @@ conversa fictícia ──► capture.Store.capture()
   mudança (*mudou, agora, substituindo…*), a substituição vem pré-marcada; senão, só o
   alerta. Aprovar com `substitui=[id]` marca a antiga como **SUPERADA**: sai da busca, fica
   no cofre como histórico com *substituída por*. Persiste com `--state`.
-- **Prévia antes de gravar.** `/api/preview` devolve o texto já sanitizado e os candidatos
-  sem tocar no estado; a interface só chama `/api/capture` depois que a pessoa confere
-  (e, se quiser, edita) o texto.
+- **Prévia antes de gravar.** `/api/preview` devolve o título e o texto já sanitizados e os
+  candidatos sem tocar no estado; a interface só chama `/api/capture` depois que a pessoa
+  confere (e, se quiser, edita) o título e cada fala, e envia exatamente o que está nos
+  campos da prévia. Mudar a conversa de origem depois de abrir a prévia a invalida.
+- **Estado no navegador.** No modo publicado, depois de **toda** chamada à API a página
+  compara o arquivo de estado com o último salvo e, se mudou (captura, aprovação,
+  descarte), grava no `localStorage` — sem lista de rotas para esquecer. Se o navegador
+  recusar, a barra de status avisa.
 - **Descartar é uma decisão.** `/api/discard` registra que o candidato não vira conhecimento;
-  continuar a conversa não o traz de volta como pendente.
+  continuar a conversa não o traz de volta como pendente, e a API recusa aprová-lo.
 - **Conflito visível na busca.** Se duas regras vigentes encontradas tratam do mesmo
   assunto (aprovadas sem declarar substituição), ambas vêm marcadas *conflita com outra
   regra vigente* — o leitor não recebe duas normas como se as duas valessem.
