@@ -173,15 +173,29 @@ function renderPrevia(prev, payload, origem) {
   box.append(el("div", "previa-h",
     "👁 Prévia — <b>nada foi guardado ainda</b>. Este é o título e o texto já protegidos, " +
     "exatamente como serão gravados. Se algo sensível escapou, edite aqui antes de guardar."));
+  if (prev.retidos && prev.retidos.length) {
+    box.append(el("div", "held",
+      "⚠ O portão de privacidade reteve: " + esc(prev.retidos.map(r => r.onde).join(", ")) +
+      ". Corrija o trecho marcado abaixo (por exemplo, um nome que também é cidade ou " +
+      "palavra) — enquanto ele estiver assim, nada é guardado."));
+  }
   box.append(el("div", "previa-lbl", "título da conversa (é este que será gravado)"));
   const tit = el("input", "previa-tit"); tit.type = "text"; tit.value = prev.title; tit.spellcheck = false;
   box.append(tit);
+  box.append(el("div", "meta", prev.continua_versao
+    ? `↪ Já existe uma conversa guardada com este título: guardar cria a versão ${prev.continua_versao + 1} ` +
+      `dela (o que você já aprovou ou descartou continua valendo). Para começar outra conversa, mude o título.`
+    : "Conversa nova."));
+  const retidos = new Set((prev.retidos || []).map(r => r.onde));
   const campos = prev.messages.map((m, i) => {
-    box.append(el("div", "previa-lbl", `turno ${i + 1} · ${m.role === "user" ? "você" : "assistente"}`));
-    const ta = el("textarea"); ta.rows = 2; ta.value = m.text; ta.spellcheck = false;
+    const marcado = retidos.has(`turno ${i + 1}`);
+    box.append(el("div", "previa-lbl", `turno ${i + 1} · ${m.role === "user" ? "você" : "assistente"}` +
+      (marcado ? " · ⚠ retido: corrija este turno" : "")));
+    const ta = el("textarea", marcado ? "retido" : ""); ta.rows = 2; ta.value = m.text; ta.spellcheck = false;
     box.append(ta);
     return {role: m.role, ta};
   });
+  if (retidos.has("título")) tit.classList.add("retido");
   const props = prev.items.filter(it => it.kind === "decisao" || it.kind === "regra");
   const pend = props.filter(it => it.status !== "aprovado" && it.status !== "descartado").length;
   const aprov = props.filter(it => it.status === "aprovado").length;
@@ -197,17 +211,28 @@ function renderPrevia(prev, payload, origem) {
   ok.addEventListener("click", async () => {
     try {
       const titulo = tit.value.trim() || "Conversa sem título";
-      let sid = payload.source_id;
-      if (origem === "colada" && titulo !== prev.title) {
-        // título corrigido na prévia: a conversa colada passa a se chamar assim (o mesmo
-        // título continua a mesma conversa) e o formulário acompanha a correção.
-        sid = "colada:" + titulo;
-        document.getElementById("liv-tit").value = titulo;
-      }
-      const res = await api("/api/capture", {source_id: sid, title: titulo,
-        messages: campos.map(c => ({role: c.role, text: c.ta.value}))});
+      const enviadas = campos.map(c => ({role: c.role, text: c.ta.value}));
+      // conversa colada: identificada pelo título JÁ protegido (nunca pelo texto bruto);
+      // se o título foi corrigido aqui, o formulário acompanha a correção.
+      const corpo = origem === "colada"
+        ? {por_titulo: true, title: titulo, messages: enviadas}
+        : {source_id: payload.source_id, title: titulo, messages: enviadas};
+      if (origem === "colada" && titulo !== prev.title) document.getElementById("liv-tit").value = titulo;
+      const res = await api("/api/capture", corpo);
       previaAberta = null;
       renderItems(res);
+      // o que você editou também passou pela proteção: se algo mudou ao gravar, mostra
+      const mudou = [];
+      if (res.title !== undefined && res.title !== titulo) mudou.push(["título", res.title]);
+      (res.messages || []).forEach((m, i) => {
+        if (enviadas[i] && m.text !== enviadas[i].text) mudou.push([`turno ${i + 1}`, m.text]);
+      });
+      if (mudou.length) {
+        const aviso = el("div", "conflito");
+        aviso.append(el("div", "conflito-h", "🛡 Ao guardar, a proteção também agiu no que você editou. Ficou gravado assim:"));
+        mudou.forEach(([onde, txt]) => aviso.append(el("div", "meta", `${esc(onde)}: ${mark(txt)}`)));
+        capItems.prepend(aviso);
+      }
     } catch (e) { st.textContent = e.message; }
   });
   cancelar.addEventListener("click", () => { previaAberta = null; capItems.innerHTML = ""; capSanit.innerHTML = ""; });
@@ -239,7 +264,7 @@ function renderItems(res) {
     // aprovado: o destaque é o texto que VALE (o aprovado, já protegido), não a proposta
     const vale = it.status === "aprovado" && it.approved_text ? it.approved_text : it.text;
     card.innerHTML =
-      `<span class="kind ${it.kind}">${it.kind}</span>` +
+      `<span class="kind ${it.kind}">${({decisao: "decisão", pendencia: "pendência"})[it.kind] || it.kind}</span>` +
       `<div class="txt">${esc(vale)}</div>` +
       (vale !== it.text ? `<div class="meta">proposta original: “${esc(it.text)}”</div>` : "") +
       `<div class="quote">turno ${it.turn}${origem} · “${esc(it.quote)}”</div>`;
@@ -268,20 +293,21 @@ function renderItems(res) {
           await api("/api/discard", {source_id: res.source_id, version: res.version, item_id: it.id});
           card.classList.add("descartado"); st.className = "state no";
           st.textContent = "✗ descartado — não vira conhecimento";
-          btn.disabled = true; desc.disabled = true; inp.disabled = true; marcas.forEach(x => { x.disabled = true; });
+          btn.remove(); desc.remove(); inp.disabled = true; marcas.forEach(x => { x.disabled = true; });
         } catch (e) { st.textContent = e.message; }
       });
       // alerta de conflito: regra vigente sobre o mesmo assunto
       const marcas = [];
       if (it.conflitos && it.conflitos.length) {
         const warn = el("div", "conflito");
-        warn.append(el("div", "conflito-h", it.sugere_substituir
-          ? "⚠ Este texto declara uma mudança. Ele substitui a regra vigente abaixo?"
-          : "⚠ Já existe regra vigente sobre o mesmo assunto. Revise antes de aprovar:"));
+        warn.append(el("div", "conflito-h", it.declara_mudanca
+          ? "⚠ Este texto declara uma mudança. Ele substitui alguma regra vigente abaixo? Marque só a que ele troca:"
+          : "⚠ Já existe regra vigente sobre o mesmo assunto. Revise antes de aprovar; marque se esta a substitui:"));
         it.conflitos.forEach(c => {
           const lab = el("label", "conflito-op");
-          const cb = el("input"); cb.type = "checkbox"; cb.checked = !!it.sugere_substituir; cb.value = c.id;
-          lab.append(cb, el("span", "", ` substitui → “${esc(c.corpo)}” <span class="meta">(${esc(c.fonte)})</span>`));
+          const cb = el("input"); cb.type = "checkbox"; cb.checked = !!c.sugerida; cb.value = c.id;
+          const porque = c.sugerida ? ` <span class="meta">· pré-marcada: o texto cita o que está trocando — confira</span>` : "";
+          lab.append(cb, el("span", "", ` substitui → “${esc(c.corpo)}” <span class="meta">(${esc(c.fonte)})</span>${porque}`));
           marcas.push(cb); warn.append(lab);
         });
         card.append(warn);
@@ -301,7 +327,7 @@ function renderItems(res) {
           st.textContent = "✓ aprovado — virou conhecimento" +
             (r.approved_text && r.approved_text !== digitado.trim() ? " · gravado já protegido, como mostrado acima" : "") +
             (r.substitui && r.substitui.length ? ` · ${r.substitui.length} regra(s) antiga(s) foi(ram) para o histórico` : "");
-          btn.disabled = true; desc.disabled = true; inp.disabled = true; marcas.forEach(x => { x.disabled = true; });
+          btn.remove(); desc.remove(); inp.disabled = true; marcas.forEach(x => { x.disabled = true; });
           loadVault();
         } catch (e) { st.className = "state no"; st.textContent = e.message; }
       });
@@ -327,7 +353,7 @@ document.getElementById("liv-go").addEventListener("click", async () => {
     const title = (document.getElementById("liv-tit").value || "Minha conversa").trim();
     const linhas = document.getElementById("liv-txt").value.split("\n").map(s => s.trim()).filter(Boolean);
     if (!linhas.length) throw new Error("Cole ao menos uma fala.");
-    await previaDe({source_id: "colada:" + title, title,
+    await previaDe({por_titulo: true, title,
                     messages: linhas.map(text => ({role: "user", text}))}, "colada");
   } catch (e) { capItems.innerHTML = `<span class="held">${esc(e.message)}</span>`; }
 });

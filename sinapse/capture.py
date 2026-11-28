@@ -21,6 +21,7 @@ import os
 import re
 import threading
 import unicodedata
+import uuid
 from datetime import datetime, timezone
 
 from .sanitize import scrub
@@ -93,10 +94,26 @@ def _suggestions(messages):
     return found
 
 
-def _herdar(items, versions):
+def _nota_de_origem(versions, sid, vnum, it):
+    """Id da nota ORIGINAL de uma aprovação (uma cópia herdada aponta para ela)."""
+    if it.get("nota"):
+        return it["nota"]
+    origem = it.get("herdado_de")
+    if origem and 0 < origem <= len(versions):           # estado antigo, sem o campo "nota"
+        for o in versions[origem - 1]["items"]:
+            if o["kind"] == it["kind"] and o["text"] == it["text"] and o.get("status") == "aprovado":
+                return _nota_de_origem(versions, sid, origem, o) if o.get("herdado_de") else note_id(sid, origem, o["id"])
+    return note_id(sid, vnum, it["id"])
+
+
+def _herdar(items, versions, sid=None, superseded=None):
     """Uma decisão humana não é revogada por continuar a conversa: se o mesmo candidato
     (tipo + texto) já foi aprovado ou descartado numa versão anterior, a nova versão já
-    nasce com esse status — o cartão reaberto não volta a 'pendente'."""
+    nasce com esse status — o cartão reaberto não volta a 'pendente'.
+
+    Exceção: se a aprovação anterior foi SUBSTITUÍDA por outra regra, o mesmo texto
+    volta como proposta pendente — é assim que se volta a uma regra antiga."""
+    sup = superseded or {}
     decididos = {}
     for v in versions:
         for it in v["items"]:
@@ -107,14 +124,31 @@ def _herdar(items, versions):
         if not hit:
             continue
         vnum, old = hit
+        origem_v = old.get("herdado_de") or vnum
         if old["status"] == "aprovado":
+            nota = _nota_de_origem(versions, sid, vnum, old)
+            if nota in sup:
+                continue                                 # regra substituída: pode ser re-aprovada
             it.update(status="aprovado", approved_text=old["approved_text"],
                       reviewer=old.get("reviewer"), approved_at=old["approved_at"],
-                      herdado_de=vnum)
+                      herdado_de=origem_v, nota=nota)
         else:
             it.update(status="descartado", reviewer=old.get("reviewer"),
-                      discarded_at=old.get("discarded_at"), herdado_de=vnum)
+                      discarded_at=old.get("discarded_at"), herdado_de=origem_v)
     return items
+
+
+_PH = re.compile(r'\[[A-Z]+#\d+\]')
+
+
+def _cortar(texto, n):
+    """Corta o texto JÁ protegido em n caracteres sem partir um marcador ao meio."""
+    if len(texto) <= n:
+        return texto
+    corte = texto[:n]
+    if corte.rfind("[") > corte.rfind("]"):
+        corte = corte[:corte.rfind("[")]
+    return corte.rstrip() + "…"
 
 
 def note_id(sid, vnum, item_id):
@@ -168,66 +202,105 @@ class Store:
         os.replace(tmp, self.path)  # troca atômica: nunca deixa arquivo parcial
 
     # -- captura --------------------------------------------------------- #
-    def _preparar(self, payload):
+    def _por_titulo(self, titulo):
+        """Conversa já guardada cujo título (protegido) é este — ou None."""
+        with self.lock:
+            achadas = [(s["versions"][-1].get("captured_at", ""), sid)
+                       for sid, s in self.data["sources"].items()
+                       if s.get("versions") and s["versions"][-1].get("title") == titulo]
+        return max(achadas)[1] if achadas else None
+
+    def _preparar(self, payload, permitir_retido=False):
         """Valida e SANITIZA a conversa inteira, sem tocar no estado. Devolve
-        (sid, public, sanit, vhash). Retido pelo portão → ValueError seguro."""
+        (sid, public, sanit, vhash, retidos). Retido pelo portão → ValueError seguro
+        (ou, na prévia, a lista do que foi retido, para a pessoa corrigir).
+
+        Duas passadas com o MESMO mapa: a 1ª reconhece as pessoas da conversa inteira;
+        a 2ª aplica esse conhecimento em todos os turnos e no título ("Joana Prado"
+        reconhecida no turno 3 também sai do turno 1). Marcadores que já vêm no texto
+        (da prévia) são reservados, para não repetir número de outra pessoa."""
         if not isinstance(payload, dict):
             raise ValueError("Conversa inválida.")
+        por_titulo = payload.get("por_titulo") is True
         source_id = payload.get("source_id")
-        if not isinstance(source_id, str) or not 1 <= len(source_id) <= 500:
+        if not por_titulo and (not isinstance(source_id, str) or not 1 <= len(source_id) <= 500):
             raise ValueError("Informe um identificador de conversa.")
         raw = payload.get("messages")
         if not isinstance(raw, list) or not raw or len(raw) > 500:
             raise ValueError("Informe de 1 a 500 mensagens.")
-        messages, sanit = [], {"infra": 0, "pii": 0, "nomes": 0}
-        bloqueios = []
-        mapa = {}   # pseudônimos consistentes na conversa inteira; só em memória, nunca gravado
         for msg in raw:
             if (not isinstance(msg, dict) or msg.get("role") not in ("user", "assistant")
                     or not isinstance(msg.get("text"), str)):
                 raise ValueError("Cada mensagem exige role user/assistant e text.")
             if len(msg["text"]) > 20000:
                 raise ValueError("Mensagem acima do limite da demonstração.")
+        titulo_bruto = payload.get("title")
+        if not isinstance(titulo_bruto, str) or not titulo_bruto.strip():
+            titulo_bruto = "Conversa sem título"
+        titulo_bruto = titulo_bruto[:2000]
+        mapa = {}   # pseudônimos consistentes na conversa inteira; só em memória, nunca gravado
+        for t in [m["text"] for m in raw] + [titulo_bruto]:
+            for ph in _PH.findall(t):
+                mapa[ph] = ph                            # reserva o número já usado
+        for msg in raw:                                  # 1ª passada: quem é pessoa aqui
+            scrub(msg["text"], mapa)
+        scrub(titulo_bruto, mapa)
+        messages, sanit, bloqueios = [], {"infra": 0, "pii": 0, "nomes": 0}, []
+        for n, msg in enumerate(raw, 1):                 # 2ª passada: aplica em tudo
             clean, info = scrub(msg["text"], mapa)
             for k in sanit:
                 sanit[k] += info[k]
             if info["held"]:
-                bloqueios.append(("mensagem", info))
+                bloqueios.append((f"turno {n}", info))
             messages.append({"role": msg["role"], "text": clean})
-        title, tinfo = scrub(str(payload.get("title", "Conversa sem título"))[:180], mapa)
+        title, tinfo = scrub(titulo_bruto, mapa)
+        title = _cortar(title, 180)                      # corta DEPOIS de proteger
         mapa.clear()
         if tinfo["held"]:
             bloqueios.append(("título", tinfo))
         # PORTÃO FAIL-CLOSED: qualquer trecho retido aborta ANTES de tocar o estado —
         # nada de fonte, versão, item ou evento parcial. A mensagem de erro só cita
-        # categoria e local; nunca o conteúdo nem o mapa reverso.
-        if bloqueios:
+        # categoria e local (o turno); nunca o conteúdo nem o mapa reverso.
+        if bloqueios and not permitir_retido:
             raise ValueError(_motivo_bloqueio(bloqueios) + " Nada foi capturado.")
+        retidos = [{"onde": onde, "motivo": _motivo_bloqueio([(onde, info)])} for onde, info in bloqueios]
         public = {"title": title, "messages": messages}
-        return "fonte-" + _digest(source_id)[:12], public, sanit, _digest(repr(public))
+        if por_titulo:
+            # conversa colada: o id NUNCA deriva do texto bruto. Mesmo título (já
+            # protegido) continua a mesma conversa; título novo = id aleatório.
+            sid = self._por_titulo(title) or ("fonte-" + uuid.uuid4().hex[:12])
+        else:
+            sid = "fonte-" + _digest(source_id)[:12]
+        return sid, public, sanit, _digest(repr(public)), retidos
 
     def previa(self, payload):
         """PRÉVIA da captura: o texto JÁ sanitizado e os candidatos, sem gravar NADA.
         A pessoa confere (e pode editar) o que vai para a memória antes da primeira
-        gravação — o que a heurística deixar escapar, ela vê aqui."""
-        sid, public, sanit, _ = self._preparar(payload)
+        gravação — o que a heurística deixar escapar, ela vê aqui. Um trecho retido
+        pelo portão NÃO impede a prévia: ela aponta o turno, para a pessoa corrigir."""
+        sid, public, sanit, _, retidos = self._preparar(payload, permitir_retido=True)
         with self.lock:
-            versoes = copy.deepcopy(self.data["sources"].get(sid, {}).get("versions", []))
+            fonte = copy.deepcopy(self.data["sources"].get(sid, {}))
+            sup = copy.deepcopy(self.data.get("superseded", {}))
+        versoes = fonte.get("versions", [])
         return {"source_id": sid, "previa": True, "sanit": sanit, "title": public["title"],
-                "messages": public["messages"],
-                "items": _herdar(_suggestions(public["messages"]), versoes)}
+                "messages": public["messages"], "retidos": retidos,
+                "continua_versao": len(versoes),
+                "items": _herdar(_suggestions(public["messages"]), versoes, sid, sup)}
 
     def capture(self, payload):
-        sid, public, sanit, vhash = self._preparar(payload)
+        sid, public, sanit, vhash, _ = self._preparar(payload)
         with self.lock:
             data = copy.deepcopy(self.data)
             source = data["sources"].setdefault(sid, {"id": sid, "versions": []})
             if source["versions"] and source["versions"][-1]["hash"] == vhash:
                 v = source["versions"][-1]
                 return {"source_id": sid, "version": v["number"], "duplicate": True,
-                        "sanit": sanit, "items": v["items"]}
+                        "sanit": sanit, "items": v["items"], "title": v["title"],
+                        "messages": v["messages"]}
             number = len(source["versions"]) + 1
-            items = _herdar(_suggestions(public["messages"]), source["versions"])
+            items = _herdar(_suggestions(public["messages"]), source["versions"], sid,
+                            data.get("superseded", {}))
             version = {**public, "hash": vhash, "number": number,
                        "captured_at": _now(), "items": items}
             source["versions"].append(version)
@@ -235,7 +308,8 @@ class Store:
             self._persist(data)
             self.data = data
             return {"source_id": sid, "version": number, "duplicate": False,
-                    "sanit": sanit, "items": version["items"]}
+                    "sanit": sanit, "items": version["items"], "title": public["title"],
+                    "messages": public["messages"]}
 
     def discard(self, sid, version, item_id, actor="Revisor local (sem autenticação)"):
         """DESCARTAR um candidato: decisão humana explícita de que aquilo não vira
@@ -291,7 +365,8 @@ class Store:
                     return {"approved": True, "duplicate": True, "approved_text": approved}
                 raise ValueError("Aprovação preservada. Reabra a versão atual.")
             if item["status"] == "descartado":
-                raise ValueError("Item descartado; para aproveitá-lo, proponha-o de novo na conversa.")
+                raise ValueError("Item descartado. O mesmo texto continua descartado; para "
+                                 "aproveitar a ideia, escreva a regra de outro jeito na conversa.")
             item.update(status="aprovado", approved_text=approved,
                         reviewer=actor, approved_at=_now())
             novo = note_id(sid, version, item_id)
@@ -319,19 +394,15 @@ class Store:
         """Conhecimento aprovado como notas (id estável: fonte/vN/item).
 
         Varre TODAS as versões: continuar a conversa não revoga uma aprovação
-        anterior. Dedupe por (fonte, texto aprovado) mantém cada regra uma única vez,
-        com a origem da aprovação original. A vigência (substituições) é aplicada
-        em `acervo()`."""
-        out, seen = [], set()
+        anterior. Cópias herdadas (a mesma aprovação vista numa versão nova) não viram
+        nota de novo — a nota é a da aprovação ORIGINAL. Uma re-aprovação depois de uma
+        substituição é uma nota nova. A vigência é aplicada em `acervo()`."""
+        out = []
         for sid, source in self.snapshot()["sources"].items():
             for version in source["versions"]:
                 for item in version["items"]:
-                    if item.get("status") != "aprovado":
+                    if item.get("status") != "aprovado" or item.get("herdado_de"):
                         continue
-                    key = (sid, item["approved_text"])
-                    if key in seen:
-                        continue
-                    seen.add(key)
                     out.append({"id": note_id(sid, version["number"], item["id"]),
                                 "titulo": version["title"], "titulo_conversa": True,
                                 "estado": "consolidado", "classe": "CONSOLIDADO",
@@ -348,10 +419,15 @@ class Store:
         """Semente + conhecimento aprovado, com VIGÊNCIA aplicada: nota substituída
         vira classe SUPERADA (fica no histórico, sai da busca) e aponta a nova."""
         sup = self.superseded()
-        out = []
+        out, vistas = [], set()
         for n in list(semente) + self.notes():
             s = sup.get(n["id"])
             if s:
                 n = {**n, "estado": "superada", "classe": "SUPERADA", "substituida_por": s["by"]}
+            else:
+                chave = (n["id"].split("/")[0], n.get("corpo"))
+                if "/" in n["id"] and chave in vistas:
+                    continue                             # mesma regra vigente duas vezes: uma só
+                vistas.add(chave)
             out.append(n)
         return out

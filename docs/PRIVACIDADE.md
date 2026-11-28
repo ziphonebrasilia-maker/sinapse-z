@@ -15,16 +15,20 @@
    o cartão aprovado mostra o texto **como foi gravado**.
 3. **Mapa reverso nunca sai.** O mapa `[PESSOA#1] → nome original` existe só em memória,
    para o antes/depois, e é descartado ao fim do pedido. **Nunca** é gravado nem enviado
-   (`server.py` remove o campo antes de responder a `/api/sanitize`). Numa captura, um mapa
+   (`sinapse/api.py` remove o campo antes de responder a `/api/sanitize`). Numa captura, um mapa
    só é compartilhado entre as mensagens da **mesma conversa** — a mesma pessoa mantém o
    mesmo marcador em todos os turnos, pessoas diferentes recebem marcadores diferentes — e
-   é descartado ao fim da captura.
+   é descartado ao fim da captura. Um nome reconhecido como pessoa em qualquer turno é
+   protegido em **todos** os turnos e no título (também só o primeiro nome, depois de
+   *Joana Prado*).
 4. **Portão fail-closed, obedecido no fluxo.** Se, após sanitizar, sobrar resíduo (e-mail,
    IP, CPF, URL ou número longo cru) **ou** houver nome ambíguo retido, o resultado é
    **bloqueado**. `capture()` e `review()` **respeitam** esse bloqueio de ponta a ponta:
    mensagem, título e texto de aprovação retidos **não** geram conteúdo liberado nem
    conhecimento aprovado, **nenhum** estado é alterado parcialmente (fonte/versão/evento), e
-   o erro cita só a **categoria** e o **local** — nunca o conteúdo ou o mapa reverso.
+   o erro cita só a **categoria** e o **local** (o turno) — nunca o conteúdo ou o mapa
+   reverso. Na **prévia**, o trecho retido não impede a conferência: a tela aponta o turno
+   para a pessoa corrigir, e só depois disso algo pode ser guardado.
 5. **Metadados crus descartados.** `cwd`, arquivo, host e usuário da conversa não entram
    no acervo.
 6. **Recall só metadados.** O bloco 🧠 e a resposta de `/api/recall` trazem classe, título,
@@ -33,29 +37,43 @@
 
 ## O que a sanitização cobre
 
-- **Infra:** URL, IPv4, caminho de arquivo (Unix/Windows/`~`), MAC, segredo rotulado.
-- **PII:** endereço (logradouro + número + complemento: *Rua das Argilas, 47, sala 9*),
-  CEP, CPF, CNPJ, número de processo (CNJ), telefone, e-mail, cartão (16 díg.), IMEI, valor
-  em reais (com contexto — ver abaixo), recibo, ID de recurso longo.
+- **Infra:** URL (também sem `https://`: *www.site.com*, *dominio.com.br/caminho*), IPv4
+  (não confunde *versão 1.2.3.4*), caminho de arquivo (Unix/Windows/`~`), MAC, segredo
+  rotulado (*senha: X*) ou falado (*a senha é Tecno2026* — o valor precisa ter dígito).
+- **PII:** endereço (logradouro + nome + número + complemento: *Rua das Argilas, 47, sala
+  9*; e o formato de Brasília: *SQN 312 Bloco C apto 204*), CEP (com ou sem hífen, se
+  rotulado), CPF (com pontos, espaços ou barra), RG, CNPJ, número de processo (CNJ),
+  telefone (com DDD, com o 9 separado ou celular sem DDD), e-mail, cartão (16 díg.), IMEI,
+  valor (*R$ 47*, *47 reais* — com contexto, ver abaixo), recibo, ID de recurso longo.
+  *Rua*, *praça* ou *largo* sem nome próprio depois (*na mesma rua até 3 km*) não são
+  endereço.
 - **Nome próprio:** por **sinais**, **não** por dicionário cego. Um nome Titlecase é
-  redigido quando há sinal forte de pessoa, **mesmo fora das listas do elenco**: papel antes
-  (*atendente Vitória*, *gerente Mariana*), verbo de fala/ação depois (*Vitória pediu*,
-  *Camila aprova*), companhia (*com Vitória*), aposição (*Vitória, a atendente*) ou
-  **construção de nome** (*a cliente se chama Dalva*, *o nome completo da cliente é X*,
-  *Nome: X*) e **vocativo** (*Obrigado, João*; *Bom dia, Rita*). O papel pode ser **composto** (*gerente de palco Mirela*). O nome é redigido
+  redigido quando há sinal forte de pessoa, **mesmo fora das listas do elenco**: papel ou
+  profissão antes (*atendente Vitória*, *o veterinário Otávio*, *Cliente: Joana*),
+  tratamento (*Sr. Pedro*, *Dra. Fernanda*), verbo de fala/ação depois, mesmo com advérbio no
+  meio (*Vitória pediu*, *a Joana não aprovou*), companhia (*com Vitória*, *com a Joana*),
+  aposição (*Vitória, a atendente*), **construção de nome** (*a cliente se chama Dalva*,
+  *o nome completo da cliente é X*, *Nome completo: X*), **vocativo** (*Obrigado, João*;
+  *Bom dia, Rita*) e **coordenação** com outro nome (*Joana e Carla pediram*). O papel pode
+  ser **composto** (*gerente de palco Mirela*). Setores e pronomes no começo da frase
+  (*Financeiro aprova*, *Estoque confere*, *Ele pediu*, *Quem atendeu*) **não** viram
+  pessoa. O nome é redigido
   **por inteiro** — nome, partículas e sobrenome (*Celina Figueiral*, *Maria da Silva*)
   viram um só marcador; o sobrenome não fica exposto. Trata **homógrafo**
   (pessoa × cidade × palavra): preposição de lugar preserva a cidade (*em Vitória*); artigo
   isolado (*a Vitória*) é ambíguo e, na dúvida, **retém**. Os sinais **não atravessam
   fronteira de frase**, e a **aposição não conta** quando o papel é seguido de outro nome
   (*Em Vitória, a gerente Cássia* → a cidade fica; a Cássia é que é redigida). A
-  sanitização é **idempotente**: aprovar o texto proposto sem editar não muda nada.
+  sanitização é **idempotente**: sanitizar de novo um texto já sanitizado dá o mesmo texto
+  (testado sobre todas as frases da demo e dos conjuntos de avaliação), então o que a
+  prévia mostra é o que fica gravado.
 - **Valor com contexto (decisão de produto):** um valor em R$ dentro de uma **política
-  operacional** (*acima de / até / limite / alçada…*) é uma **constante de regra** e é
+  operacional** (*acima de / até / limite / alçada…*) ou um **preço de tabela** (*a bainha
+  custa R$ 25*) é uma **constante de regra** e é
   **preservado** — senão a memória fica inútil (*"aprovação acima de [VALOR]"* não decide
   nada). Um valor **avulso** (pagamento) continua **redigido**. A dica de limite só vale
   no trecho **entre o valor anterior (ou o início da frase) e este valor**, e perde para um
-  **verbo de pagamento no passado** (*paguei, gastei, recebi…*): em *"Limite: R$ 920, mas
+  **verbo de pagamento no passado ou de dívida** (*paguei, gastei, recebi, devia…*): em *"Limite: R$ 920, mas
   paguei R$ 47"* o limite fica e o pagamento é redigido. Responde a *"como diferenciar
   pagamento particular de limite da regra?"*.
 

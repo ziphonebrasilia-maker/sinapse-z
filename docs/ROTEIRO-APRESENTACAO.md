@@ -26,24 +26,30 @@ Mostre a caixa já preenchida e clique **Sanitizar**.
   **cidade** e a **palavra** 'vitória'. Um filtro burro redige as três ou nenhuma. O meu
   decide por **sinais de contexto**: *a Vitória pediu* é pessoa → redige; *em Vitória* é
   lugar → preserva; *uma vitória* é substantivo → preserva."
-- Aponte os contadores: **infra / PII / nomes / portão**. "CPF, telefone, IP e caminho
-  saem; o resíduo ou a ambiguidade que o portão **reconhece** é **retido** em vez de entrar.
+- Aponte os contadores: **infra / PII / nomes / portão**. "CPF, telefone e IP saem; o resíduo ou a ambiguidade que o portão **reconhece** é **retido** em vez de entrar.
   O que ele não reconhece, eu vejo na prévia antes de guardar."
 - **Frase de efeito:** "Privacidade não é apagar tudo — é entender o que é pessoa."
 
 ## Passo 2 — Captura e revisão humana (60s)
 
-Escolha **"Brainstorm TecnoFácil — distribuição de leads"** e clique **Capturar**.
+Escolha **"TecnoFácil — política de aprovação de compras"** e clique **Capturar**.
 
 - Aparece a **prévia**: "Nada foi guardado ainda. Este é o título e o texto já protegidos,
-  exatamente como vão ser gravados. Se algo escapou, eu corrijo aqui." Clique **Guardar na
-  memória**.
+  exatamente como vão ser gravados — repare que a gerente virou `[PESSOA#1]`. Se algo
+  escapou, eu corrijo aqui." Clique **Guardar na memória**.
 - "O sistema leu a conversa e marcou candidatos sozinho: uma **Decisão** e uma **Regra**.
-  Mas **nada vira conhecimento automático**." Aponte: ideia e pendência **não** têm botão
-  de aprovar.
+  Mas **nada vira conhecimento automático**."
 - Clique **Aprovar** na Decisão. "A conversa ficou salva neste navegador. Agora que eu
   aprovei, esta decisão passa a valer na busca." (a nota fica verde e cai no **Cofre**,
   passo 4).
+- Opcional (15s): escolha *"Atendimento TecnoFácil — segunda via"* → Capturar → Guardar.
+  "Ideia e pendência **não** têm botão de aprovar: não viram regra."
+- Opcional (15s), **vigência**: escolha *"Brainstorm TecnoFácil — distribuição de leads"*
+  → Capturar → Guardar. O cartão avisa **"Já existe regra vigente sobre o mesmo assunto"**:
+  "Essa decisão já está no cofre (DEC-001 saiu desta conversa). Ele não deixa duas regras
+  sobre o mesmo assunto passarem caladas — eu decido se a nova **substitui** a antiga. Só
+  vem pré-marcado quando o texto diz o que está trocando." **Não aprove** aqui (senão a
+  busca do passo 3 mostra o aviso de conflito).
 - **Seja preciso:** quem marca os candidatos é uma **regra fixa** que varre linhas
   `Decisão:/Regra:` — **não** há IA escolhendo. A IA é só o interlocutor da conversa.
 - **Frase de efeito:** "O sistema marca candidatos por regra; quem decide o que vira
@@ -65,7 +71,7 @@ Clique **▶ Rodar conversa de exemplo** e deixe correr — **não toque em nada
   é uma **sequência fictícia** de demonstração, não prova de hook rodando nas ferramentas reais."
 - **Mostre as etiquetas embaixo de cada mensagem:** `TEMA` (em destaque, mantido) × `CONVERSA`
   (riscado, descartado). "Dá pra ver ele **separando palavra por palavra**: *tudo, certo,
-  próximo, passo* viram conversa e caem; *distribui, lead, atendente* são tema e ficam."
+  próximo, passo* viram conversa e caem; *distribuição, leads, atendentes* são tema e ficam."
 - "O mais difícil é **calar**: conversa genérica não vira ruído. O separador é a lista de
   palavras de conversa — descobrimos que frequência sozinha não resolve."
 - Opcional: digite uma mensagem no campo e tecle Enter — o recall dispara sozinho nela também.
@@ -107,7 +113,7 @@ candidato ou superada) e **fonte**. Inclui a decisão que acabei de aprovar na f
 
 ## Checklist antes de subir ao palco
 
-- [ ] `python3 -m unittest discover -s tests -v` → 99 OK.
+- [ ] `python3 -m unittest discover -s tests -v` → 121 OK.
 - [ ] A demo online abre e mostra "Pronto" (e, de reserva, `python3 server.py` sobe local).
 - [ ] Testei os 4 passos no navegador.
 - [ ] `python3 demo.py` funciona (plano B).

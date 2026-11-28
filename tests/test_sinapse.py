@@ -569,7 +569,7 @@ class TestPropostaEVigencia(unittest.TestCase):
         vig = [n for n in st.acervo() if n["classe"] != "SUPERADA"]
         conf = recall.conflitos(it["text"], vig)
         if substitui == "sugerido":
-            substitui = [c["id"] for c in conf] if recall.sugere_substituicao(it["text"]) else []
+            substitui = recall.substituidas_sugeridas(it["text"], conf)
         st.review(r["source_id"], r["version"], it["id"], it["text"], substitui=substitui)
         return r, it, conf
 
@@ -941,6 +941,301 @@ class TestTituloDescarteEAprovacaoFiel(unittest.TestCase):
 
     def test_limpar_a_conversa_esquece_o_assunto_anterior(self):
         self.assertRegex(self._js(), r'rc-clear"\)\.addEventListener\("click", \(\) => \{[^}]*ultimoAssunto = null')
+
+
+class TestSubstituicaoSoQuandoNomeada(unittest.TestCase):
+    """Pente fino 28/11: "agora o pneu da bike INFANTIL passa a 35 psi" vinha com a
+    substituição da regra da bike ADULTA pré-marcada; aceitar o padrão aposentava a regra
+    errada. Agora só vem marcada a regra que o texto NOMEIA como trocada."""
+
+    BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    def _aprova(self, a, sid, txt, **extra):
+        _, c = a.post("/api/capture", {"source_id": sid, "title": "Oficina",
+                                       "messages": [{"role": "user", "text": txt}]})
+        it = [i for i in c["items"] if i["status"] == "pendente"][0]
+        body = {"source_id": c["source_id"], "version": c["version"], "item_id": it["id"], "text": it["text"]}
+        body.update(extra)
+        return it, a.post("/api/approve", body)[1]
+
+    def test_outro_assunto_com_agora_so_pergunta(self):
+        from sinapse.api import Api
+        a = Api(Store(), self.BASE)
+        self._aprova(a, "adulta", "Regra: Pneu de bike adulta vai calibrado a 40 psi.")
+        it, r = self._aprova(a, "infantil", "Regra: Agora o pneu de bike infantil passa a ser calibrado a 35 psi.")
+        self.assertTrue(it["conflitos"])                  # avisa que há regra parecida
+        self.assertTrue(it["declara_mudanca"])            # e pergunta se substitui
+        self.assertFalse(it["sugere_substituir"])         # mas não marca nada sozinho
+        self.assertFalse(any(c["sugerida"] for c in it["conflitos"]))
+        self.assertEqual(r["substitui"], [])              # API sem o campo: não aposenta nada
+        _, rc = a.post("/api/recall", {"prompt": "Qual a calibragem do pneu de bike adulta?"})
+        _, n = a.post("/api/note", {"id": rc["hits"][0]["id"]})
+        self.assertIn("40 psi", n["corpo"])               # a regra da adulta continua valendo
+
+    def test_substituicao_nomeada_vem_marcada(self):
+        from sinapse.api import Api
+        a = Api(Store(), self.BASE)
+        self._aprova(a, "e1", "Regra: No preparo de bandejas de mudas usar etiqueta amarela antes da semeadura.")
+        it, r = self._aprova(a, "e2", "Regra: No preparo de bandejas de mudas, usar etiqueta azul em vez da "
+                                      "etiqueta amarela antes da semeadura.")
+        self.assertTrue(it["sugere_substituir"])
+        self.assertEqual(len(r["substitui"]), 1)
+        _, rc = a.post("/api/recall", {"prompt": "Que etiqueta usar nas bandejas de mudas?"})
+        self.assertEqual(len(rc["hits"]), 1)
+
+    def test_substituicao_de_valor_citado_vem_marcada_so_na_regra_certa(self):
+        notas = [{"id": "inf", "classe": "CONSOLIDADO", "corpo": "O pneu de bike infantil vai calibrado a 30 psi."},
+                 {"id": "adu", "classe": "CONSOLIDADO", "corpo": "Pneu de bike adulta vai calibrado a 40 psi."}]
+        novo = "O pneu de bike infantil vai a 35 psi, em vez de 30 psi."
+        self.assertEqual(recall.substituidas_sugeridas(novo, recall.conflitos(novo, notas)), ["inf"])
+
+    def test_tela_marca_so_a_sugerida(self):
+        with open(os.path.join(self.BASE, "web", "app.js"), encoding="utf-8") as fh:
+            js = fh.read()
+        self.assertIn("cb.checked = !!c.sugerida", js)
+        self.assertNotIn("cb.checked = !!it.sugere_substituir", js)
+
+
+def _corpus():
+    """Frases da demo: conversas de exemplo, os dois conjuntos de avaliação e as
+    construções citadas na documentação de privacidade."""
+    import json as _j
+    base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    out = []
+    with open(os.path.join(base, "fixtures", "conversas.json"), encoding="utf-8") as fh:
+        for c in _j.load(fh)["conversas"]:
+            out += [m["text"] for m in c["messages"]] + [c["title"]]
+    for f in ("casos.json", "casos_reservados.json"):
+        with open(os.path.join(base, "avaliacao", f), encoding="utf-8") as fh:
+            d = _j.load(fh)
+        out += [r["texto"] for r in d["regras"]] + [p["texto"] for p in d["protecao"]]
+        out += [q["texto"] for q in d["perguntas"] + d["parafrases"]] + d["casuais"]
+    out += ["Regra: paguei R$ 47 no frete, mas o limite sem aprovação é R$ 500.",
+            "Recebi R$ 250 do cliente e a regra é desconto máximo de R$ 30.",
+            "Limite: R$ 920, mas paguei R$ 47.", "Em Vitória, a gerente de palco Cássia revisou."]
+    return list(dict.fromkeys(out))
+
+
+class TestPenteFino28(unittest.TestCase):
+    """Pente fino de 28/11 (revisão independente + navegador): prévia = gravado, nome
+    reconhecido em toda a conversa, id sem derivar do título, voltar a regra antiga,
+    continuação sem quebrar o silêncio, formatos e robustez."""
+
+    BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    def _api(self, path=None):
+        from sinapse.api import Api
+        return Api(Store(path), self.BASE)
+
+    def _aprova(self, a, sid, txt, title="t", **extra):
+        _, c = a.post("/api/capture", {"source_id": sid, "title": title,
+                                       "messages": [{"role": "user", "text": txt}]})
+        it = [i for i in c["items"] if i["status"] == "pendente"][0]
+        body = {"source_id": c["source_id"], "version": c["version"], "item_id": it["id"],
+                "text": it["text"], "substitui": []}
+        body.update(extra)
+        return c, it, a.post("/api/approve", body)
+
+    # -- prévia = gravado ------------------------------------------------- #
+    def test_proteger_duas_vezes_da_o_mesmo_texto(self):
+        for s in _corpus():
+            a = S.scrub(s)[0]
+            self.assertEqual(S.scrub(a)[0], a, s)
+
+    def test_o_que_a_previa_mostra_e_o_que_fica_gravado(self):
+        a = self._api()
+        conv = {"source_id": "p", "title": "Frete — a gerente Dalva pediu", "messages": [
+            {"role": "user", "text": "Regra: paguei R$ 47 no frete, mas o limite sem aprovação é R$ 500."},
+            {"role": "user", "text": "Também paguei R$ 80 de embalagem."}]}
+        _, prev = a.post("/api/preview", conv)
+        _, cap = a.post("/api/capture", {"source_id": "p", "title": prev["title"], "messages": prev["messages"]})
+        self.assertEqual(cap["messages"], prev["messages"])
+        self.assertEqual(cap["title"], prev["title"])
+        self.assertIn("R$ 500", cap["messages"][0]["text"])
+        marcas = re.findall(r"\[VALOR#\d+\]", cap["messages"][0]["text"] + cap["messages"][1]["text"])
+        self.assertEqual(len(set(marcas)), 2)            # R$ 47 e R$ 80: marcadores diferentes
+
+    def test_editar_a_previa_nao_repete_marcador_de_outra_pessoa(self):
+        a = self._api()
+        _, prev = a.post("/api/preview", {"source_id": "m", "title": "t", "messages": [
+            {"role": "user", "text": "A cliente Joana ligou."},
+            {"role": "user", "text": "O Bruno atendeu e separou o aparelho."}]})
+        editadas = [dict(prev["messages"][0], text=prev["messages"][0]["text"] + " A gerente Carla autorizou a troca."),
+                    prev["messages"][1]]
+        _, cap = a.post("/api/capture", {"source_id": "m", "title": "t", "messages": editadas})
+        tudo = " ".join(m["text"] for m in cap["messages"])
+        self.assertEqual(sorted(set(re.findall(r"\[PESSOA#\d+\]", tudo))), ["[PESSOA#1]", "[PESSOA#2]", "[PESSOA#3]"])
+        self.assertNotIn("Carla", tudo)
+
+    def test_nome_reconhecido_sai_de_toda_a_conversa_e_do_titulo(self):
+        a = self._api()
+        _, cap = a.post("/api/capture", {"source_id": "j", "title": "Retorno Joana Prado", "messages": [
+            {"role": "user", "text": "Joana Prado quer a troca."},
+            {"role": "user", "text": "A cliente Joana Prado ligou. Depois a Joana voltou."}]})
+        tudo = cap["title"] + " " + " ".join(m["text"] for m in cap["messages"])
+        self.assertNotIn("Joana", tudo)
+        self.assertNotIn("Prado", tudo)
+        self.assertEqual(set(re.findall(r"\[PESSOA#\d+\]", tudo)), {"[PESSOA#1]"})   # uma pessoa só
+
+    def test_titulo_e_cortado_depois_de_proteger(self):
+        a = self._api()
+        longo = "Pedido " + "x" * 170 + " CPF do titular 123.456.789-09"
+        _, cap = a.post("/api/capture", {"source_id": "c", "title": longo,
+                                         "messages": [{"role": "user", "text": "oi"}]})
+        self.assertNotIn("123.456", cap["title"])
+        self.assertLessEqual(len(cap["title"]), 181)
+        _, cap2 = a.post("/api/capture", {"source_id": "n", "title": None,
+                                          "messages": [{"role": "user", "text": "oi"}]})
+        self.assertEqual(cap2["title"], "Conversa sem título")
+
+    # -- id da conversa colada ------------------------------------------- #
+    def test_conversa_colada_nao_tem_id_derivado_do_titulo_bruto(self):
+        import hashlib
+        a = self._api()
+        conv = {"por_titulo": True, "title": "Conversa com a cliente Joana Prado",
+                "messages": [{"role": "user", "text": "Decisão: trocar o lacre da caixa azul."}]}
+        _, prev = a.post("/api/preview", conv)
+        _, cap = a.post("/api/capture", {**conv, "title": prev["title"], "messages": prev["messages"]})
+        bruto = hashlib.sha256(("colada:" + conv["title"]).encode()).hexdigest()[:12]
+        self.assertNotIn(bruto, cap["source_id"])
+        self.assertNotIn("Joana", repr(a.store.snapshot()))
+        _, prev2 = a.post("/api/preview", conv)         # mesmo título: continua a conversa
+        self.assertEqual(prev2["continua_versao"], 1)
+        _, cap2 = a.post("/api/capture", {**conv, "title": prev2["title"], "messages": prev2["messages"]})
+        self.assertEqual(cap2["source_id"], cap["source_id"])
+        self.assertTrue(cap2["duplicate"])
+
+    # -- voltar a uma regra antiga --------------------------------------- #
+    def test_voltar_a_regra_antiga_depois_de_substituir(self):
+        a = self._api()
+        r500 = "Decisão: compra acima de R$ 500 precisa de aprovação do sócio."
+        c1, it1, (_, ap1) = self._aprova(a, "alc", r500)
+        msgs = [{"role": "user", "text": r500},
+                {"role": "user", "text": "Decisão: compra acima de R$ 800 precisa de aprovação do sócio, substituindo o limite de R$ 500."}]
+        _, c2 = a.post("/api/capture", {"source_id": "alc", "title": "t", "messages": msgs})
+        novo = [i for i in c2["items"] if i["status"] == "pendente"][0]
+        a.post("/api/approve", {"source_id": c2["source_id"], "version": 2, "item_id": novo["id"],
+                                "text": novo["text"], "substitui": [ap1["id"]]})
+        # v3: a pessoa repete a regra de R$ 500 — ela volta como proposta, não "já aprovada"
+        _, c3 = a.post("/api/capture", {"source_id": "alc", "title": "t", "messages": msgs + [
+            {"role": "user", "text": "Mudamos de ideia."}, {"role": "user", "text": r500}]})
+        volta = [i for i in c3["items"] if "R$ 500 precisa" in i["text"] and "800" not in i["text"]]
+        self.assertTrue(any(i["status"] == "pendente" for i in volta))
+        alvo = [i for i in volta if i["status"] == "pendente"][0]
+        vig800 = [n["id"] for n in a._vigentes() if "R$ 800" in n.get("corpo", "")]
+        a.post("/api/approve", {"source_id": c3["source_id"], "version": 3, "item_id": alvo["id"],
+                                "text": alvo["text"], "substitui": vig800})
+        _, r = a.post("/api/recall", {"prompt": "Qual o limite de compra sem aprovação do sócio?"})
+        self.assertEqual(len(r["hits"]), 1)
+        _, n = a.post("/api/note", {"id": r["hits"][0]["id"]})
+        self.assertIn("R$ 500", n["corpo"])               # a decisão mais recente vale
+
+    # -- descarte, substituição e erros ----------------------------------- #
+    def test_substituir_so_regra_vigente_que_existe(self):
+        a = self._api()
+        _, _, (st, err) = self._aprova(a, "cafe", "Regra: café é servido às 10h na copa.",
+                                       substitui=["DEC-001", "NAO-EXISTE"])
+        self.assertEqual(st, 400)
+        self.assertEqual(len([n for n in a._vigentes() if n["id"].startswith("DEC-")]), 4)
+
+    def test_erro_nao_expoe_mensagem_interna_e_json_fundo_vira_400(self):
+        import json as _j
+        a = self._api()
+        st, err = a.post("/api/capture", {"source_id": ["x"], "title": "t", "messages": [{"role": "user", "text": "oi"}]})
+        self.assertEqual(st, 400)
+        self.assertNotIn("unhashable", err["error"])
+        r = _j.loads(a.chamar_json("POST", "/api/recall", "[" * 50000 + "]" * 50000))
+        self.assertEqual(r["status"], 400)
+
+    def test_trecho_retido_aparece_na_previa_com_o_turno(self):
+        a = self._api()
+        conv = {"source_id": "r", "title": "t", "messages": [
+            {"role": "user", "text": "Regra: até o fim do mês a loja abre às 8h."},
+            {"role": "user", "text": "A Vitória da entrada confere."}]}
+        st, prev = a.post("/api/preview", conv)
+        self.assertEqual(st, 200)                         # a prévia abre para a pessoa corrigir
+        self.assertEqual([x["onde"] for x in prev["retidos"]], ["turno 2"])
+        st, err = a.post("/api/capture", conv)
+        self.assertEqual(st, 400)
+        self.assertIn("turno 2", err["error"])
+        self.assertFalse(a.store.snapshot()["sources"])   # nada gravado
+
+    # -- busca ------------------------------------------------------------ #
+    def test_continuacao_nao_quebra_o_silencio(self):
+        a = self._api()
+        self._aprova(a, "lac", "Regra: Para despachar capas de veludo, o lacre violeta é obrigatório nas caixas.")
+        q1 = "Que lacre vai nas caixas de capas de veludo?"
+        for q in ("E qual era a cor mesmo?", "E o prazo?", "e quanto era mesmo?"):
+            self.assertTrue(a.post("/api/recall", {"prompt": q, "anterior": q1})[1]["hits"], q)
+        for q in ("e o almoço, vamos?", "Sério mesmo?", "e a sua mãe, melhorou?", "e você, tá bem?",
+                  "Você viu isso?", "Valeu, até amanhã!"):
+            self.assertFalse(a.post("/api/recall", {"prompt": q, "anterior": q1})[1]["hits"], q)
+
+    def test_marcador_de_privacidade_nao_vira_assunto(self):
+        t = recall.termos("A [PESSOA#1] pagou [VALOR#2] e [PESSOA#3] também")
+        self.assertFalse({"pessoa", "pesso", "valor", "valo"} & set(t), t)
+
+    def test_etiquetas_mostram_a_palavra_escrita(self):
+        r = recall.consultar("Preciso resolver a distribuição dos leads entre os atendentes hoje.",
+                             vault.carregar(os.path.join(self.BASE, "vault_demo")))
+        self.assertIn("atendentes", r["tema"])
+        self.assertIn("distribuição", r["tema"])
+
+    # -- formatos, falsos positivos e desempenho -------------------------- #
+    def test_formatos_que_passavam_em_claro(self):
+        for txt, some in [("Cliente: Joana Prado", "Joana"), ("Atendi o Sr. Pedro Alves hoje.", "Pedro"),
+                          ("Visita do Dr. Caio amanhã.", "Caio"), ("Falei com a Joana", "Joana"),
+                          ("A Joana não aprovou", "Joana"), ("Joana e Carla pediram", "Joana"),
+                          ("Nome completo: Joana Prado", "Prado"),
+                          ("O veterinário Otávio Rezende aplicou a vacina.", "Rezende"),
+                          ("(61) 9 9888-7777", "9888"), ("99888-7777", "9888"), ("Paguei 47 reais no frete.", "47"),
+                          ("Até ontem ela devia R$ 300 na loja.", "300"), ("a senha é Tecno2026", "Tecno2026"),
+                          ("O token do banco é abc123XYZ", "abc123"), ("www.tecnofacil-interno.com.br/admin", "tecnofacil"),
+                          ("CPF 123 456 789 00", "789"), ("RG 12.345.678-9", "345"), ("CEP 70040010", "70040010"),
+                          ("SQN 312 Bloco C apto 204", "SQN 312"),
+                          ("Liga no 9888-7777 ou 3333-4444.", "3333-4444"), ("Telefone da loja: 3333-4444", "3333")]:
+            self.assertNotIn(some, S.scrub(txt)[0], txt)
+
+    def test_falsos_positivos_que_estragavam_a_regra(self):
+        for txt in ["Regra: Financeiro aprova reembolso acima de R$ 300.", "Diretoria aprova compras.",
+                    "Estoque confere a nota.", "Sistema avisa o cliente.", "entrega na mesma rua até 3 km",
+                    "a praça de alimentação fecha às 22h", "versão 1.2.3.4", "Conserto de bainha custa R$ 25.",
+                    "Quem atendeu foi o Dorival.", "Ele pediu a segunda via.", "Entrega atrasou hoje.",
+                    "A senha é obrigatória para entrar.", "Temporada 2025-2026 começa em março."]:
+            self.assertEqual(S.scrub(txt)[0], txt, txt)
+
+    def test_texto_enorme_nao_trava(self):
+        import time
+        t = time.time()
+        S.scrub(" ".join(["Fulano Beltrano"] * 1000))
+        self.assertLess(time.time() - t, 2.0)
+
+    def test_demo_terminal_roda_pelo_mesmo_caminho_da_pagina(self):
+        import contextlib
+        import io
+        import demo
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            demo.main()
+        saida = buf.getvalue()
+        self.assertIn("silêncio", saida)
+        self.assertIn("R$ 500", saida)
+        self.assertIn("DEC-001", saida)                  # vigência/conflito também no plano B
+
+
+class TestAvaliacaoMedida(unittest.TestCase):
+    """Os números do README saem do script de avaliação — nada digitado à mão."""
+
+    BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    def test_readme_traz_os_numeros_que_o_script_mede(self):
+        sys.path.insert(0, os.path.join(self.BASE, "avaliacao"))
+        import avaliar
+        with open(os.path.join(self.BASE, "README.md"), encoding="utf-8") as fh:
+            readme = fh.read()
+        for conjunto in ("desenvolvimento", "reservados"):
+            for linha in avaliar.tabela(avaliar.avaliar(conjunto)).splitlines()[2:]:
+                self.assertIn(linha.split("|")[2].strip(), readme, (conjunto, linha))
 
 
 def _count_tests():

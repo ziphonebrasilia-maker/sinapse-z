@@ -93,23 +93,38 @@ def _canon(w, s):
     return _ALIAS.get(w) or _ALIAS.get(s) or s
 
 
+_SUFIXOS = ("acoes", "icoes", "coes", "cao", "mentos", "mento", "agens", "agem",
+            "adas", "ados", "idas", "idos", "ada", "ado", "ida", "ido",
+            "ando", "endo", "indo", "ar", "er", "ir")
+
+
 def _stem(w):
-    """Stemming leve PT: nominalizações comuns + plural. Casa 'distribuição'≈
-    'distribui' e 'leads'≈'lead' sem um stemmer pesado. Aplicado dos dois lados."""
-    for suf in ("coes", "cao", "mentos", "mento"):
+    """Stemming leve PT, aplicado dos dois lados: plural, nominalização (-ção, -mento,
+    -agem), particípio (-ado/-ido), gerúndio e infinitivo, e a vogal final. Casa
+    'distribuição'≈'distribui', 'lavar'≈'lava'≈'lavagem', 'secar'≈'seco'≈'secagem',
+    'entregar'≈'entregue' — sem dicionário nem modelo."""
+    if w.isdigit():
+        return w
+    if w.endswith("s") and len(w) > 4 and not w.endswith(("ss", "us", "is")):
+        w = w[:-1]
+    for suf in _SUFIXOS:
         if w.endswith(suf) and len(w) - len(suf) >= 3:
             return w[:-len(suf)]
-    if w.endswith("s") and len(w) > 4:
+    if len(w) >= 4 and w[-1] in "aeo":
         return w[:-1]
     return w
 
 
+_MARCADOR = re.compile(r'\[[A-Z]+(?:#\d+)?\]')     # [PESSOA#1], [VALOR#2], [SEGREDO]…
+
+
 def termos(texto, cfg=None, limit=None):
-    """Extrai termos de CONTEÚDO (>=4 letras, fora da stopword, com stem)."""
+    """Extrai termos de CONTEÚDO (>=4 letras, fora da stopword, com stem). Marcadores
+    de privacidade ([PESSOA#1]…) não são assunto: saem antes."""
     cfg = cfg or DEFAULT_CFG
     stop = _STOP | {deacc(x) for x in cfg.get("stop_extra", [])}
     seen = []
-    for w in re.findall(r"[a-zà-ÿ0-9]{4,}", deacc(texto)):
+    for w in re.findall(r"[a-zà-ÿ0-9]{4,}", deacc(_MARCADOR.sub(" ", texto or ""))):
         if w in stop:
             continue
         s = _canon(w, _stem(w))
@@ -144,7 +159,7 @@ def separar(ps, cfg=None):
     cfg = cfg or DEFAULT_CFG
     stop = _STOP | {deacc(x) for x in cfg.get("stop_extra", [])}
     conversa, tema = [], []
-    for w in re.findall(r"[a-zà-ÿ0-9]{4,}", deacc(ps)):
+    for w in re.findall(r"[a-zà-ÿ0-9]{4,}", deacc(_MARCADOR.sub(" ", ps or ""))):
         if w in stop:
             if w not in conversa:
                 conversa.append(w)
@@ -162,13 +177,28 @@ _ANAFORA = re.compile(r'\b(mesmo|dela|dele|delas|deles|disso|desse|dessa|nisso|i
                       r'aquela|aquele|qual era)\b')
 
 
+_INTERROGA = re.compile(r'\b(qual|quais|quanto|quantos|quanta|quantas|quando|onde|quem|como|'
+                        r'o que|que horas|por que|pra quem|para quem)\b')
+# Atributos que uma pergunta de continuação costuma retomar ("e o prazo?").
+_PROPRIEDADES = ("cor valor preco prazo limite quantidade tamanho horario hora data numero "
+                 "regra tipo dias minimo maximo taxa codigo modelo marca").split()
+
+
 def continuacao(prompt):
-    """A pergunta é continuação da anterior ('E qual era a cor mesmo?', 'E qual
-    delas?')? Pergunta curta que retoma o assunto, sem ser cumprimento/despedida."""
+    """A pergunta é continuação da anterior ('E qual era a cor mesmo?', 'E quanto era?',
+    'E o prazo?')? Precisa ser PERGUNTA que retoma um ATRIBUTO, sem assunto próprio:
+    'e o almoço, vamos?', 'Sério mesmo?', 'e você, tá bem?' e 'Você viu isso?' NÃO
+    herdam o assunto anterior — conversa casual continua em silêncio."""
     f = deacc(prompt or "").strip()
     if "?" not in f or _CUMPRIMENTO.search(f):
         return False
-    return f.startswith("e ") or bool(_ANAFORA.search(f))
+    _, proprios = separar(f)
+    props = {_canon(p, _stem(p)) for p in _PROPRIEDADES}
+    if any(t not in props for t in proprios):
+        return False                                     # tem assunto próprio: não é continuação
+    if _INTERROGA.search(f) and (f.startswith("e ") or _ANAFORA.search(f)):
+        return True                                      # "E qual era…?", "Quanto era mesmo?"
+    return f.startswith("e ") and bool(proprios)         # "E o prazo?", "E a cor?"
 
 
 def consultar(prompt, notes, cfg=None, anterior=None):
@@ -188,7 +218,28 @@ def consultar(prompt, notes, cfg=None, anterior=None):
     return r
 
 
+def _vitrine(ps, stems):
+    """Para MOSTRAR: cada termo (radical interno) volta a ser a palavra que a pessoa
+    escreveu ('atendent' → 'atendentes'). O casamento continua pelo radical."""
+    palavra = {}
+    for orig in re.findall(r"[^\W\d_]{4,}|\d{4,}", _MARCADOR.sub(" ", ps or "").lower()):
+        w = deacc(orig)
+        palavra.setdefault(_canon(w, _stem(w)), orig)
+        palavra.setdefault(w, orig)                      # palavra de conversa, como escrita
+    return [palavra.get(s, s) for s in stems]
+
+
 def _consultar(prompt, notes, cfg=None):
+    r = _consultar_radicais(prompt, notes, cfg)
+    ps = (prompt or "").strip()
+    for k in ("tema", "comuns", "conversa"):
+        r[k] = _vitrine(ps, r[k])
+    for h in r["hits"]:
+        h["termos"] = _vitrine(ps, h["termos"])
+    return r
+
+
+def _consultar_radicais(prompt, notes, cfg=None):
     cfg = {**DEFAULT_CFG, **(cfg or {})}
     notes = [n for n in notes if n.get("classe") != "SUPERADA"]   # só o que está vigente
     ps = (prompt or "").strip()
@@ -245,8 +296,11 @@ _SUBST = re.compile(r'\b(substitu\w*|mudou|mudamos|agora|em vez de|no lugar de|n
                     r'passa a|passou a|deixa de|deixou de|revoga\w*)\b')
 
 
+_GENERICO_STEM = {_canon(w, _stem(w)) for w in _GENERICO}
+
+
 def _termos_corpo(texto, cfg):
-    return {t for t in termos(texto, cfg, limit=40) if t not in _GENERICO}
+    return {t for t in termos(texto, cfg, limit=40) if t not in _GENERICO and t not in _GENERICO_STEM}
 
 
 def conflitos(texto, notes, cfg=None, min_comum=3, sobreposicao=0.5):
@@ -273,6 +327,39 @@ def conflitos(texto, notes, cfg=None, min_comum=3, sobreposicao=0.5):
 def sugere_substituicao(texto):
     """O próprio texto declara uma mudança ('mudou', 'agora', 'substituindo'…)?"""
     return bool(_SUBST.search(deacc(texto)))
+
+
+# Marcador FORTE: o texto NOMEIA o que está sendo trocado ("substituindo o prazo de
+# quatro dias", "em vez da caixa amarela", "no lugar do telefone", "não mais X").
+_SUBST_FORTE = re.compile(r'\b(substitu\w*|em vez d[aeo]s?|no lugar d[aeo]s?|nao mais|'
+                          r'deixa de|deixou de|revoga\w*)\b')
+
+
+def substituidas_sugeridas(texto, conflitos_encontrados, cfg=None):
+    """Dentre as regras em conflito, quais o texto NOMEIA como substituídas — só essas
+    vêm pré-marcadas. "Agora…"/"passa a…" sozinhos só PERGUNTAM: lexicalmente, "bike
+    infantil → adulta" (outro assunto) e "etiqueta amarela → azul" (outro valor) têm a
+    mesma forma, então quem marca é a pessoa. O sistema nunca aposenta uma regra por
+    palpite: só quando o texto cita o que está trocando e isso está na regra antiga."""
+    cfg = cfg or DEFAULT_CFG
+
+    def _numeros(s):
+        return {"#" + n for n in re.findall(r"\d+(?:[.,]\d+)?", s)}   # "em vez de 30 psi"
+
+    t = deacc(texto)
+    citado = set()
+    for m in _SUBST_FORTE.finditer(t):
+        trecho = re.split(r'[.;!?\n]', t[m.end():], maxsplit=1)[0]
+        citado |= _termos_corpo(trecho, cfg) | _numeros(trecho)
+    if not citado:
+        return []
+    out = []
+    for c in conflitos_encontrados:
+        antigo = c.get("corpo", "")
+        comum = citado & (_termos_corpo(antigo, cfg) | _numeros(deacc(antigo)))
+        if comum and 2 * len(comum) >= len(citado):
+            out.append(c["id"])
+    return out
 
 
 def bloco(resultado):

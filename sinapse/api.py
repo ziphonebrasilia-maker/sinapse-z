@@ -32,10 +32,8 @@ class Api:
         return [n for n in self.acervo() if n.get("classe") != "SUPERADA"]
 
     def _sugestao_substituicao(self, texto):
-        """ids das regras vigentes que o texto declara substituir (ou [])."""
-        if not recall.sugere_substituicao(texto):
-            return []
-        return [c["id"] for c in recall.conflitos(texto, self._vigentes())]
+        """ids das regras vigentes que o texto NOMEIA como substituídas (ou [])."""
+        return recall.substituidas_sugeridas(texto, recall.conflitos(texto, self._vigentes()))
 
     def _anotar_revisao(self, res):
         """Para cada candidato ainda pendente, avisa se ele trata do mesmo assunto de
@@ -43,10 +41,14 @@ class Api:
         res = copy.deepcopy(res)
         vigentes = self._vigentes()
         for it in res.get("items", []):
-            if it.get("kind") in ("decisao", "regra") and it.get("status") != "aprovado":
+            if it.get("kind") in ("decisao", "regra") and it.get("status") not in ("aprovado", "descartado"):
                 c = recall.conflitos(it["text"], vigentes)
+                sugeridas = set(recall.substituidas_sugeridas(it["text"], c))
+                for x in c:
+                    x["sugerida"] = x["id"] in sugeridas       # só esta vem pré-marcada
                 it["conflitos"] = c
-                it["sugere_substituir"] = bool(c) and recall.sugere_substituicao(it["text"])
+                it["declara_mudanca"] = bool(c) and recall.sugere_substituicao(it["text"])
+                it["sugere_substituir"] = bool(sugeridas)
         return res
 
     def _marcar_conflitos(self, res, acervo):
@@ -90,10 +92,14 @@ class Api:
                                            payload.get("item_id"))
         if path == "/api/approve":
             substitui = payload.get("substitui")
+            if isinstance(substitui, list):
+                vigentes = {n["id"] for n in self._vigentes()}
+                if any(not isinstance(x, str) or x not in vigentes for x in substitui):
+                    raise ValueError("Só dá para substituir uma regra vigente que existe no cofre.")
             if substitui is None:
-                # campo omitido = a mesma sugestão que a tela pré-marca: substitui só se o
-                # texto APROVADO declara mudança E conflita com regra vigente. Lista vazia
-                # explícita = não substituir nada.
+                # campo omitido = a mesma sugestão que a tela pré-marca: substitui só a
+                # regra vigente que o texto APROVADO nomeia como trocada ("substituindo X",
+                # "em vez de X", "no lugar de X"). Lista vazia explícita = não substituir nada.
                 substitui = self._sugestao_substituicao(str(payload.get("text", "")))
             return 200, self.store.review(payload.get("source_id"), payload.get("version"),
                                           payload.get("item_id"), payload.get("text", ""),
@@ -117,8 +123,10 @@ class Api:
         """Executa a rota; erro de pedido vira 400 com mensagem segura."""
         try:
             return self._post(path, payload)
-        except (ValueError, TypeError, KeyError) as e:
+        except ValueError as e:                          # nossas mensagens: seguras e legíveis
             return 400, {"error": str(e) or "Pedido inválido."}
+        except (TypeError, KeyError, AttributeError, RecursionError):
+            return 400, {"error": "Pedido inválido: confira o formato dos campos."}
         except Exception:
             return 500, {"error": "Falha interna. Nenhum detalhe privado é exibido."}
 
@@ -130,7 +138,7 @@ class Api:
         else:
             try:
                 payload = json.loads(texto or "{}")
-            except ValueError:
+            except (ValueError, RecursionError):
                 status, body = 400, {"error": "JSON inválido."}
             else:
                 status, body = self.post(path, payload)

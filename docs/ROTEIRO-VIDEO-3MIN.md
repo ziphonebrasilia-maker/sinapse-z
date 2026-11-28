@@ -43,9 +43,10 @@
 Abra o campo do **Recall** e digite, como numa conversa nova:
 > `vou aprovar uma compra de R$ 800, pode?`
 
-- A memória **dispara sozinha** e aparece a referência: *"compra acima de R$ 500 precisa de
-  aprovação do sócio"*.
-  > "Eu **não** cliquei em buscar. A cada mensagem ele consulta o cofre sozinho."
+- A memória **dispara sozinha** e aparece a **referência** à decisão: o cartão
+  *"TecnoFácil — política de aprovação de compras"*, com os termos *aprovar, compra*.
+  > "Eu **não** cliquei em buscar. A cada mensagem ele consulta o cofre sozinho — e me
+  > avisa **que existe** uma decisão sobre isso, sem despejar o conteúdo."
 - Clique **▸ abrir decisão · ver fonte**.
   > "E aqui está a decisão **inteira**, com a **fonte**. R$ 800 é acima de R$ 500 — então
   > **não** aprovo sozinho, chamo o sócio. **Esse é o erro que a memória evitou.**"
@@ -55,8 +56,10 @@ Abra o campo do **Recall** e digite, como numa conversa nova:
 ## 2:20 – 3:00 · Fechamento honesto
 
 > "Resumo: **guardei** a decisão protegendo nome e pagamento, **só com a minha aprovação**, e ela
-> **voltou sozinha** na hora de errar — e eu **abri a nota e a fonte** ali mesmo. É Python
-> stdlib, **100% local**, **sem modelo de linguagem no laço**: esta demo mostra a **memória**
+> **voltou sozinha** na hora de errar — e eu **abri a nota e a fonte** ali mesmo. Medi isso
+> em dois negócios fictícios que a demo não usa: a regra certa volta em **pelo menos 9 de cada 10**
+> perguntas, e a conversa casual fica em **silêncio em todas** — o script está no
+> repositório. É Python stdlib, **roda no seu navegador**, **sem modelo de linguagem no laço**: esta demo mostra a **memória**
 > e a **recuperação**; no meu dia a dia um assistente recebe esse contexto, mas aqui nada
 > vai pra um LLM. Código aberto, dados fictícios. *Penso, guardo, depois existo.*"
 

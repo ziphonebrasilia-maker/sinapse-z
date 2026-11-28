@@ -5,9 +5,10 @@
 > sensível, deixa um humano **aprovar** o que vira conhecimento, e **devolve** essa
 > memória durante novas conversas — sem ruído.
 
-Demonstração para o **Hack Brasil**. Código original, **stdlib pura** (Python 3.9+),
-**100% local**, **dados fictícios** (empresa fictícia *TecnoFácil*), **sem modelo de
-linguagem no laço** e **sem nenhum dado pessoal real**.
+Demonstração para o **Hack Brasil**. Código original, **stdlib pura** (Python 3.9+), roda
+**no seu navegador ou no seu computador** (nada do que você digita vai para servidor),
+**dados fictícios** (empresa fictícia *TecnoFácil*), **sem modelo de linguagem no laço** e
+**sem nenhum dado pessoal real**.
 
 ---
 
@@ -18,17 +19,32 @@ Python **dentro do seu navegador** (Pyodide): nada do que você digita é enviad
 As aprovações ficam só neste navegador (há um botão para apagar). Leva alguns segundos na
 primeira vez.
 
+## Como fica
+
+**1. Você aprova o que vira regra.** A decisão aprovada fica verde; a outra regra da mesma
+conversa ainda espera a sua decisão. Antes disso, uma prévia mostrou o texto já protegido.
+
+![Revisão humana: a decisão aprovada vira conhecimento; a regra ao lado aguarda aprovação](docs/img/tela-revisao.png)
+
+**2. A regra volta sozinha na hora certa — e só nela.** A mesma pergunta antes de aprovar:
+silêncio. Depois: a referência da decisão, que se abre com a fonte (conversa, versão,
+turno). Na despedida, silêncio de novo.
+
+![Memória por mensagem: silêncio antes de aprovar, a decisão volta depois, silêncio na despedida](docs/img/tela-recall.png)
+
 ## Rodar no seu computador
 
 ```bash
 python3 server.py          # abre http://127.0.0.1:8770  (interface web, só memória)
 python3 server.py --state estado.json   # idem, com as aprovações sobrevivendo ao reinício
 python3 demo.py            # roda o arco completo no terminal (sem navegador)
-python3 -m unittest discover -s tests -v    # 99 testes
+python3 -m unittest discover -s tests -v    # 121 testes
+python3 avaliacao/avaliar.py               # números medidos (ver abaixo)
 ```
 
-Nada é instalado, nenhum hook é registrado, nenhuma conexão externa é aberta.
-O servidor só escuta em `127.0.0.1` e não grava nada fora desta pasta.
+Rodando no computador, nada é instalado, nenhum hook é registrado, nenhuma conexão externa
+é aberta. O servidor só escuta em `127.0.0.1` e não grava nada fora desta pasta. (A demo
+online só baixa a própria página e o Python do navegador, do CDN do Pyodide.)
 
 ---
 
@@ -63,6 +79,42 @@ O servidor só escuta em `127.0.0.1` e não grava nada fora desta pasta.
 
 ---
 
+## Números medidos (reprodutíveis)
+
+```bash
+python3 avaliacao/avaliar.py               # lavanderia fictícia (conjunto de desenvolvimento)
+python3 avaliacao/avaliar.py reservados    # pet shop fictício (conjunto reservado)
+```
+
+Dois domínios que a demo **não** usa, com regras, perguntas, conversa casual e frases para
+proteger, escritos **antes** das correções e congelados no commit `b48889c`. O script passa
+pelo mesmo caminho da página (captura → aprovação sem editar → busca). Os números saem
+como saírem — inclusive os zeros dos limites declarados.
+
+| Medida | Lavanderia (desenvolvimento) | Pet shop (reservado) |
+|---|---|---|
+| Pergunta sobre uma regra aprovada: a regra certa vem em 1º | 27/30 (90%) | 16/16 (100%) |
+| … a regra certa vem entre os achados | 27/30 (90%) | 16/16 (100%) |
+| Conversa casual fica em silêncio | 25/25 (100%) | 15/15 (100%) |
+| Mesma pergunta: silêncio antes de aprovar, regra depois | 27/30 (90%) | 16/16 (100%) |
+| Regra aprovada sem editar fica igual ao texto proposto | 10/10 (100%) | 8/8 (100%) |
+| Paráfrase com vocabulário distante (limite declarado) | 0/10 (0%) | 0/4 (0%) |
+| Proteção · nome com sinal | 12/12 (100%) | 6/6 (100%) |
+| Proteção · nome sem sinal (limite declarado) | 0/4 (0%) | 0/2 (0%) |
+| Proteção · lugar e palavra comum (não esconder) | 5/5 (100%) | 2/2 (100%) |
+| Proteção · valor de regra (manter) | 4/4 (100%) | 2/2 (100%) |
+| Proteção · pagamento (esconder) | 2/2 (100%) | 1/1 (100%) |
+| Proteção · documento e contato | 8/8 (100%) | 4/4 (100%) |
+| Proteção · infraestrutura | 2/2 (100%) | — |
+
+Antes das correções de 28/11 (commit `4c763d4`), o conjunto reservado dava 15/16 (94%)
+nas perguntas, 5/6 nos nomes com sinal e 1/2 nos valores de regra. Medir essa linha de
+base foi o único uso dele. A lavanderia, sim, guiou correções (radicais das palavras,
+preço de tabela). As três perguntas que ela ainda erra pedem sinônimo (*úmido × seco*,
+*abandonada × esquecida*) ou têm duas regras possíveis (*tênis × máquina*).
+
+---
+
 ## Limites conhecidos (ditos de propósito)
 
 - **Proteção de nomes é heurística, sem IA.** Reconhece nome com algum sinal de pessoa (cargo,
@@ -90,6 +142,7 @@ web/            interface (index.html, style.css, app.js, manifesto.json)
 fixtures/       conversas fictícias para capturar
 vault_demo/     notas semente fictícias (estado/fonte/data)
 tests/          testes (stdlib unittest)
+avaliacao/      conjuntos fictícios congelados + avaliar.py (números do README)
 demo.py         arco completo no terminal
 docs/           arquitetura, privacidade, escopo, origem, roteiro
 ```

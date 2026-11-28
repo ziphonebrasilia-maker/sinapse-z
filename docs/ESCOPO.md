@@ -3,8 +3,12 @@
 ## O que a demo É
 
 - Uma demonstração **funcional** e **fiel** do arco do Sinapse Z: guardar conhecimento de
-  conversas **protegendo o que é sensível** (o que o detector reconhece; o resto passa pela revisão humana) e devolvê-lo **sem ruído**.
-- **Stdlib pura** (Python 3.9+), **local** (127.0.0.1), **dados fictícios** (TecnoFácil).
+  conversas **protegendo o que é sensível** (o que o detector reconhece; o resto aparece na prévia para a pessoa corrigir antes de guardar) e devolvê-lo **sem ruído**.
+- **Stdlib pura** (Python 3.9+), **dados fictícios** (TecnoFácil). Roda **no navegador** de
+  quem acessa (Pyodide, página estática) ou **local** (`python3 server.py`, só 127.0.0.1) — o
+  mesmo código Python nos dois.
+- **Medida**: `avaliacao/avaliar.py` mede acerto, silêncio e proteção em dois domínios
+  fictícios que a demo não usa (números no README).
 - Implementações **reais** (não simuladas) das duas ideias centrais:
   - **sanitização de nome por homógrafo** (diferencial de privacidade);
   - **recall por mensagem com separador tema×conversa** (diferencial de utilidade).
@@ -24,6 +28,8 @@
 
 - Autenticação/multiusuário (a aprovação é local, sem login — declarado na UI).
 - Persistência em banco. Na demo online, as aprovações ficam no armazenamento do próprio navegador (sobrevivem a recarregar a página; botão para apagar). Localmente, sem `--state` o estado é só de memória e o reinício zera o que foi aprovado; com `python3 server.py --state arquivo.json`, as aprovações sobrevivem ao reinício (arquivo JSON local, gravação atômica).
-- Stemming pesado/NLP (usa stopword list + stem leve, suficiente para a narrativa).
+- Stemming pesado/NLP e sinônimos amplos (usa stopword list + radical leve + uma tabela
+  pequena de sinônimos; paráfrase com vocabulário distante fica sem resposta — medido e
+  declarado).
 
 Esses cortes mantêm a demo pequena, auditável e 100% reproduzível em um comando.

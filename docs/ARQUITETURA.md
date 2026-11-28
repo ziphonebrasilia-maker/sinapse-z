@@ -60,25 +60,42 @@ conversa fictícia ──► capture.Store.capture()
   uma base de 1 nota; o piso de 2 termos garante especificidade. Uma **tabela de sinônimos**
   pequena e explícita (*cliente≈lead*, *identificar≈identidade*) cruza perguntas
   equivalentes. Achado do projeto: `df` sozinho **não** separa.
-- **Valor com contexto.** Valor em R$ dentro de política (*acima de/até/limite*) é constante
-  de regra e é **preservado**; valor avulso (pagamento) é redigido.
+- **Valor com contexto.** Valor em R$ (ou *47 reais*) dentro de política (*acima de/até/
+  limite*) ou preço de tabela (*a bainha custa R$ 25*) é constante de regra e é
+  **preservado**; valor avulso (pagamento, dívida) é redigido.
 - **Persistência opcional.** `Store(path=…)` (ou `server.py --state`) faz o conhecimento
   aprovado **sobreviver ao reinício** (grava atômico a cada mutação). Sem `path`, roda só em
   memória (padrão da demo e dos testes).
-- **Aprovação persiste entre versões.** `notes()` varre **todas** as versões de uma fonte,
-  não só a última: continuar a conversa (uma despedida) cria uma v2 com os itens de novo
-  pendentes, mas a aprovação da v1 **não é revogada** — segue consultável. Dedupe por (fonte,
-  texto) mantém uma regra única; uma regra de fato editada e reaprovada aparece como outra
-  nota, com sua origem (versão/turno), para o leitor distinguir vigente × proposta.
+- **Aprovação persiste entre versões.** Continuar a conversa (uma despedida) cria uma v2
+  em que cada candidato já decidido **herda** a decisão (aprovado ou descartado, com
+  *mantida da vN*) — o cartão não volta a "pendente" e a nota continua sendo a da aprovação
+  **original** (`notes()` não recria nota para a cópia herdada). Exceção: se aquela regra
+  foi **substituída**, o mesmo texto volta como proposta pendente — é assim que se volta a
+  uma regra antiga (a decisão mais recente vale).
+- **Conversa colada sem id derivado do texto.** A conversa que a pessoa cola é identificada
+  pelo **título já protegido**: o mesmo título continua a mesma conversa (a prévia avisa
+  *"guardar cria a versão N dela"*); título novo ganha um id **aleatório**. Nenhum id é
+  calculado a partir do título bruto (que poderia conter um nome).
+- **Prévia = gravado.** Sanitizar de novo um texto já sanitizado dá o **mesmo** texto
+  (idempotência, testada sobre todas as frases da demo e da avaliação); marcadores que já vêm
+  da prévia são reservados (ninguém herda o número de outra pessoa); e a 1ª passada
+  reconhece as pessoas da conversa inteira antes da 2ª aplicar — um nome reconhecido sai de
+  **todos** os turnos e do título. Se algo editado na prévia for protegido ao gravar, a tela
+  mostra como ficou.
 - **Proposta por regra fixa, em dois formatos.** Linha com rótulo (`Decisão:`, `Regra:`…)
   ou frase que declara decisão tomada (*ficou combinado que…*, *a regra é…*, *decidimos…*).
   Hesitação e decisão em aberto (*talvez*, *precisamos decidir*, perguntas) ficam fora. Só
   turnos do humano. Em qualquer formato é só **proposta**: nada vira conhecimento sem aprovação.
 - **Vigência.** Ao revisar, o servidor compara o candidato com as regras **vigentes**
-  (`recall.conflitos`: termos de assunto em comum) e **alerta** o humano. Se o texto declara
-  mudança (*mudou, agora, substituindo…*), a substituição vem pré-marcada; senão, só o
-  alerta. Aprovar com `substitui=[id]` marca a antiga como **SUPERADA**: sai da busca, fica
-  no cofre como histórico com *substituída por*. Persiste com `--state`.
+  (`recall.conflitos`: termos de assunto em comum) e **alerta** o humano. A caixa de
+  substituição só vem **pré-marcada** quando o texto **nomeia** o que está trocando
+  (*substituindo o prazo de quatro dias*, *em vez da etiqueta amarela*, *no lugar do
+  telefone*) e isso está na regra antiga (`recall.substituidas_sugeridas`). *Agora…* ou
+  *passa a…* sozinhos só **perguntam**: por palavras, "bike infantil → adulta" (outro
+  assunto) e "etiqueta amarela → azul" (outro valor) têm a mesma forma, então quem marca é a
+  pessoa — o sistema nunca aposenta uma regra por palpite. Aprovar com `substitui=[id]` marca
+  a antiga como **SUPERADA**: sai da busca, fica no cofre como histórico com *substituída
+  por*. Persiste com `--state`.
 - **Prévia antes de gravar.** `/api/preview` devolve o título e o texto já sanitizados e os
   candidatos sem tocar no estado; a interface só chama `/api/capture` depois que a pessoa
   confere (e, se quiser, edita) o título e cada fala, e envia exatamente o que está nos

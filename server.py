@@ -86,9 +86,14 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", "0"))
             if not 0 < length <= 200000 or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
                 raise ValueError("Envie JSON de até 200 KB.")
-            payload = json.loads(self.rfile.read(length))
-        except (ValueError, json.JSONDecodeError) as e:
-            self._send(400, {"error": str(e) or "Pedido inválido."})
+            corpo = self.rfile.read(length)
+        except ValueError:
+            self._send(400, {"error": "Envie JSON de até 200 KB."})
+            return
+        try:
+            payload = json.loads(corpo)
+        except (ValueError, RecursionError):              # inclui JSON aninhado demais
+            self._send(400, {"error": "JSON inválido."})
             return
         self._send(*api().post(path, payload))
 
