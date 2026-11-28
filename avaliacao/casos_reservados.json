@@ -1,0 +1,62 @@
+{
+  "_sobre": "Conjunto RESERVADO (pet shop fictício 'Focinho Feliz'). Escrito e gravado no git ANTES das correções de 28/11, e nunca usado para ajustar o código: serve para medir sem viés. Os números saem como saírem.",
+  "regras": [
+    {"id": "Q1", "texto": "Regra: Banho de cão de pelo longo inclui escovação e secagem completa antes da tosa."},
+    {"id": "Q2", "texto": "Decisão: vacina antirrábica é aplicada só com a carteirinha de vacinação em mãos."},
+    {"id": "Q3", "texto": "Regra: Gato fica em sala separada dos cães durante o banho."},
+    {"id": "Q4", "texto": "Decisão: entrega de ração em casa é grátis para pedidos acima de R$ 150."},
+    {"id": "Q5", "texto": "Regra: Animal com pulga não entra na hidromassagem; primeiro faz o banho antipulgas."},
+    {"id": "Q6", "texto": "Decisão: hospedagem de fim de semana exige reserva com dois dias de antecedência."},
+    {"id": "Q7", "texto": "Regra: Corte de unha de coelho é feito só pela veterinária."},
+    {"id": "Q8", "texto": "Decisão: desconto de 15% no pacote de quatro banhos pago à vista."}
+  ],
+  "perguntas": [
+    {"regra": "Q1", "texto": "O banho do cachorro de pelo longo já vem com escovação?"},
+    {"regra": "Q1", "texto": "Precisa secar o cão de pelo longo antes da tosa?"},
+    {"regra": "Q2", "texto": "Posso aplicar a antirrábica sem a carteirinha?"},
+    {"regra": "Q2", "texto": "O que o tutor precisa trazer para a vacina antirrábica?"},
+    {"regra": "Q3", "texto": "O gato pode tomar banho junto com os cães?"},
+    {"regra": "Q3", "texto": "Onde fica o gato durante o banho?"},
+    {"regra": "Q4", "texto": "A entrega de ração é grátis para um pedido de R$ 90?"},
+    {"regra": "Q4", "texto": "A partir de qual valor a entrega de ração sai de graça?"},
+    {"regra": "Q5", "texto": "Cachorro com pulga pode ir para a hidromassagem?"},
+    {"regra": "Q5", "texto": "Qual banho fazer antes da hidromassagem se o animal tem pulga?"},
+    {"regra": "Q6", "texto": "Com quantos dias de antecedência reservar a hospedagem do fim de semana?"},
+    {"regra": "Q6", "texto": "Dá para reservar hospedagem para sábado avisando na sexta?"},
+    {"regra": "Q7", "texto": "Quem corta a unha do coelho?"},
+    {"regra": "Q7", "texto": "O tosador pode cortar unha de coelho?"},
+    {"regra": "Q8", "texto": "Qual o desconto do pacote de quatro banhos?"},
+    {"regra": "Q8", "texto": "O pacote de banhos parcelado tem desconto?"}
+  ],
+  "parafrases": [
+    {"regra": "Q1", "texto": "O peludo de franja comprida sai penteado e enxuto?"},
+    {"regra": "Q3", "texto": "Felinos dividem o espaço com os caninos na hora da lavagem?"},
+    {"regra": "Q7", "texto": "Quem apara as garras do orelhudo?"},
+    {"regra": "Q6", "texto": "Preciso avisar antes para deixar o bicho dormindo aí no sábado?"}
+  ],
+  "casuais": [
+    "Bom dia, gente!", "Obrigada, até mais!", "Tudo tranquilo?", "Vou buscar um café.",
+    "Choveu muito hoje.", "Me avisa quando chegar.", "Show de bola.", "Boa tarde, tudo bem?",
+    "Hoje está corrido.", "Depois eu te ligo.", "Que bom, fico feliz!", "Foi mal, me atrasei.",
+    "Alguém pediu pizza?", "Até segunda!", "Beleza, combinado então."
+  ],
+  "protecao": [
+    {"cat": "nome com sinal", "texto": "A tutora Gislaine trouxe o cachorro.", "esconder": ["Gislaine"], "manter": ["trouxe o cachorro"]},
+    {"cat": "nome com sinal", "texto": "O veterinário Otávio Rezende aplicou a vacina.", "esconder": ["Otávio", "Rezende"], "manter": ["aplicou a vacina"]},
+    {"cat": "nome com sinal", "texto": "O tutor se chama Anselmo.", "esconder": ["Anselmo"], "manter": []},
+    {"cat": "nome com sinal", "texto": "Valeu, Priscila!", "esconder": ["Priscila"], "manter": []},
+    {"cat": "nome com sinal", "texto": "Combinei com Heloísa a hospedagem.", "esconder": ["Heloísa"], "manter": ["hospedagem"]},
+    {"cat": "nome com sinal", "texto": "Débora avisou que vai atrasar.", "esconder": ["Débora"], "manter": ["vai atrasar"]},
+    {"cat": "nome sem sinal (limite declarado)", "texto": "Banho às 15h. Lindalva.", "esconder": ["Lindalva"], "manter": ["Banho"]},
+    {"cat": "nome sem sinal (limite declarado)", "texto": "Agenda — Nivaldo Peixoto", "esconder": ["Nivaldo", "Peixoto"], "manter": ["Agenda"]},
+    {"cat": "lugar e palavra comum (não esconder)", "texto": "A unidade de Vitória abre às 9h.", "esconder": [], "manter": ["Vitória"]},
+    {"cat": "lugar e palavra comum (não esconder)", "texto": "Banho e tosa estão com fila.", "esconder": [], "manter": ["Banho"]},
+    {"cat": "valor de regra (manter)", "texto": "Frete grátis acima de R$ 150.", "esconder": [], "manter": ["R$ 150"]},
+    {"cat": "valor de regra (manter)", "texto": "O banho simples custa R$ 60.", "esconder": [], "manter": ["R$ 60"]},
+    {"cat": "pagamento (esconder)", "texto": "Gastei R$ 23 com o motoboy.", "esconder": ["R$ 23"], "manter": ["motoboy"]},
+    {"cat": "documento e contato", "texto": "WhatsApp do tutor: (21) 97654-3210", "esconder": ["97654-3210"], "manter": []},
+    {"cat": "documento e contato", "texto": "CPF do tutor 987.654.321-00", "esconder": ["987.654.321-00"], "manter": []},
+    {"cat": "documento e contato", "texto": "Mandar a nota para tutor.pet@exemplo.com", "esconder": ["tutor.pet@exemplo.com"], "manter": []},
+    {"cat": "documento e contato", "texto": "Buscar o cão na Avenida das Palmeiras, 455.", "esconder": ["Palmeiras, 455"], "manter": ["Buscar"]}
+  ]
+}
