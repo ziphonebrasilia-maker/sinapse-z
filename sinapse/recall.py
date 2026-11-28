@@ -92,6 +92,82 @@ _ALIAS = {
     "aprovada": "aprovacao", "alcada": "aprovacao",
 }
 
+# SINÔNIMOS DO DIA A DIA para o vocabulário de OPERAÇÃO de um pequeno negócio: papéis, ações,
+# dinheiro, tempo, lugar, documentos e comunicação (e alguns bichos e partes do corpo comuns).
+# Princípios, definidos antes de ajustar: (1) só sinônimos que um atendente usaria como a mesma
+# coisa; (2) nada de nomes de produtos de um ramo ("coxinha → salgado" fica de fora); (3) palavra
+# ambígua fica de fora ("caixa" é embalagem e é dinheiro; "buscar" é pegar e é procurar; "pago" é
+# pagamento e é tipo de anúncio — "pagar" ficou de fora por isso). Ajustada
+# só com o conjunto de desenvolvimento de um autor independente; o conjunto reservado dele mede.
+# O primeiro de cada grupo é o termo canônico; verbos (…ar/…er/…ir) ganham as formas comuns.
+_SINONIMOS = [
+    # papéis
+    ("gerente", "chefe", "chefa", "encarregado", "encarregada", "supervisor", "supervisora"),
+    ("socio", "socia", "dono", "dona", "proprietario", "proprietaria", "patrao", "patroa"),
+    ("lead", "fregues", "freguesa", "clientela"),
+    ("atendente", "balconista", "vendedor", "vendedora", "funcionario", "funcionaria"),
+    ("entregador", "entregadora", "motoboy", "motoqueiro"),
+    ("fornecedor", "fornecedora", "distribuidor", "distribuidora", "atacadista"),
+    # ações
+    ("aprovacao", "autorizar", "autorizacao", "liberar", "liberacao", "permitir", "permissao"),
+    ("entrega", "entregar", "entregue", "levar", "enviar", "envio", "despachar", "despacho"),
+    ("reembolso", "reembolsar", "estornar", "estorno", "ressarcir", "ressarcimento"),
+    ("aviso", "avisar", "alerta", "alertar", "notificar", "notificacao"),
+    ("publicar", "publicacao", "postar", "postagem", "divulgar", "divulgacao", "compartilhar"),
+    ("compra", "comprar", "adquirir", "aquisicao"),
+    ("cancelar", "cancelamento", "desistir", "desistencia"),
+    ("atraso", "atrasar", "demora", "demorar"),
+    ("dano", "danificar", "estragar", "quebrar", "avaria", "avariar"),
+    ("lavar", "lavagem", "limpar", "limpeza", "higienizar", "higienizacao"),
+    ("retirar", "retirada", "coletar", "coleta"),
+    ("sobra", "sobrar", "restar", "excedente", "encalhar", "encalhado", "encalhada"),
+    ("revender", "revenda"),
+    ("agenda", "agendar", "agendamento", "reservar", "reserva", "marcar"),
+    # dinheiro e documentos
+    ("desconto", "abatimento"),
+    ("preco", "valor"),
+    ("sinal", "adiantamento", "adiantado", "adiantada", "antecipado", "antecipada"),
+    ("dinheiro", "grana"),
+    ("recibo", "comprovante", "cupom"),
+    ("foto", "imagem", "fotografia", "retrato"),
+    ("etiqueta", "rotulo", "adesivo"),
+    ("embalagem", "pacote", "embrulho"),
+    ("personalizado", "personalizada", "tematico", "tematica", "customizado", "customizada"),
+    # tempo e lugar
+    ("antecedencia", "prazo"),
+    ("distancia", "longe", "distante", "raio"),
+    ("umido", "umida", "molhado", "molhada"),
+    # bichos e corpo
+    ("cao", "cachorro", "cachorra", "canino", "canina"),
+    ("gato", "gata", "felino", "felina"),
+    ("unha", "garra"),
+]
+
+
+def _formas(p):
+    """A palavra e as formas comuns: plural, gênero e, para verbos, as conjugações usuais."""
+    fs = {p, p + "s"}
+    if p.endswith(("ao",)):
+        fs |= {p[:-2] + "oes", p[:-2] + "aes"}
+    if p.endswith(("r", "z", "l")) and not p.endswith(("ar", "er", "ir")):
+        fs.add(p + "es")
+    if p[-1] in "oa" and not p.endswith("ao"):
+        fs |= {p[:-1] + "a", p[:-1] + "o", p[:-1] + "as", p[:-1] + "os"}
+    if p.endswith(("ar", "er", "ir")):
+        r, v = p[:-2], p[-2]
+        tem = {"a": ["a", "am", "o", "ou", "ei", "amos", "ado", "ada", "ados", "adas", "ando", "e", "em"],
+               "e": ["e", "em", "o", "eu", "i", "emos", "ido", "ida", "idos", "idas", "endo", "a", "am"],
+               "i": ["e", "em", "o", "iu", "i", "imos", "ido", "ida", "idos", "idas", "indo", "a", "am"]}[v]
+        fs |= {r + t for t in tem}
+    return fs
+
+
+for _grupo in _SINONIMOS:
+    _alvo = _grupo[0]
+    for _p in _grupo:
+        for _f in _formas(_p):
+            _ALIAS.setdefault(_f, _alvo)
+
 
 def _canon(w, s):
     """Mapeia a palavra (crua ou stemizada) para o termo canônico do domínio."""
@@ -303,6 +379,14 @@ def _consultar_radicais(prompt, notes, cfg=None):
     notes = [n for n in notes if n.get("classe") != "SUPERADA"]   # só o que está vigente
     ps = (prompt or "").strip()
     conversa, ts = separar(ps, cfg)
+    # RELATO (frase longa sem "?") pede mais evidência que PERGUNTA: quem conta algo ("a foto do
+    # meu casamento foi pro Instagram", "no RPG ficou combinado que…") não está pedindo a regra.
+    # Exige um termo a mais em comum E que ao menos metade das palavras de assunto da mensagem
+    # esteja na regra. Busca curta por palavras-chave ("cliente duplicado") não é relato.
+    # Medido no conjunto de desenvolvimento de um autor independente.
+    afirmacao = "?" not in ps and len(ts) >= 5
+    if afirmacao:
+        cfg = {**cfg, "min_termos": cfg["min_termos"] + 1}
     base = {"conversa": conversa, "tema": ts, "comuns": []}
     if len(ps) < cfg["min_len_prompt"]:
         return {"hits": [], "motivo": "curto", **base}
@@ -326,7 +410,7 @@ def _consultar_radicais(prompt, notes, cfg=None):
     fortes = []
     for n in enriched:
         espec = [t for t in sorted(sobrev_set) if t in n["termos"]]
-        if len(espec) >= cfg["min_termos"]:
+        if len(espec) >= cfg["min_termos"] and (not afirmacao or 2 * len(espec) >= len(sobrev_set)):
             tit = "" if n.get("titulo_conversa") else deacc(n.get("titulo", ""))
             score = sum(3 if t in tit else 1 for t in espec)
             # só METADADOS na resposta: o corpo é buscado à parte (abrir()) quando o

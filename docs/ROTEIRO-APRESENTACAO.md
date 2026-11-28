@@ -106,9 +106,9 @@ candidato ou superada) e **fonte**. Inclui a decisão que acabei de aprovar na f
   ambíguo conhecido e o humano é o backstop final. A demo mostra os três casos de Vitória."
 - **"Por que silêncio importa?"** — "Porque uma memória que responde a tudo ninguém usa.
   Ela fica quieta na conversa casual dos conjuntos medidos (30 de 30, duas vezes); numa
-  conversa pessoal que repete as palavras de uma regra ela pode aparecer — um revisor achou 4
-  em 8 frases montadas assim. O cartão mostra só a referência, então o custo do erro é uma
-  linha a mais na tela."
+  conversa pessoal que repete as palavras de uma regra ela pode aparecer — em 16 frases
+  montadas assim por dois revisores, 3 ainda trazem uma referência. O cartão mostra só a
+  referência, então o custo do erro é uma linha a mais na tela."
 - **"É dado real?"** — "Zero. Empresa fictícia (TecnoFácil), nomes e documentos inventados."
 - **"Isso vai pro modelo?"** — "Nesta demo, não. Ela para na **recuperação dos metadados**;
   não há LLM conectado gerando resposta. No sistema real é o hook que entrega esse contexto
@@ -118,7 +118,7 @@ candidato ou superada) e **fonte**. Inclui a decisão que acabei de aprovar na f
 
 ## Checklist antes de subir ao palco
 
-- [ ] `python3 -m unittest discover -s tests -v` → 158 OK.
+- [ ] `python3 -m unittest discover -s tests -v` → 162 OK.
 - [ ] A demo online abre e mostra "Pronto" (e, de reserva, `python3 server.py` sobe local).
 - [ ] Testei os 4 passos no navegador.
 - [ ] `python3 demo.py` funciona (plano B).

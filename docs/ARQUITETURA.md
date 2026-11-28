@@ -59,8 +59,15 @@ conversa fictícia ──► capture.Store.capture()
   fora; substantivo de domínio sobrevive); o `df` é rede que **só morde em escala**
   (`N ≥ df_min_n`) — numa base pequena ficaria quente demais e derrubaria termo legítimo ou
   uma base de 1 nota; o piso de 2 termos garante especificidade. Uma **tabela de sinônimos**
-  pequena e explícita (*cliente≈lead*, *identificar≈identidade*) cruza perguntas
-  equivalentes. Achado do projeto: `df` sozinho **não** separa.
+  explícita cruza perguntas equivalentes: a do domínio da demo (*cliente≈lead*) e uma do
+  **dia a dia da operação** (papéis, ações, dinheiro, tempo, lugar, documentos), escrita com
+  princípios fixados antes do ajuste — sem nomes de produtos de um ramo e sem palavras
+  ambíguas (*caixa*, *buscar*, *pago*). Um **relato** (frase com 5+ palavras de assunto e sem
+  "?") pede um termo a mais em comum e que ao menos metade das palavras de assunto esteja na
+  regra: quem conta algo não está pedindo a regra; busca curta por palavras-chave não é
+  relato. As duas mudanças foram ajustadas só com o conjunto de desenvolvimento de um autor
+  alheio ao código e medidas no reservado dele, selado antes. Achado do projeto: `df`
+  sozinho **não** separa.
 - **Valor com contexto.** Valor em R$ (ou *47 reais*) dentro de política (*acima de/até/
   limite*) ou preço de tabela (*a bainha custa R$ 25*) é constante de regra e é
   **preservado**; valor avulso (pagamento, dívida) é redigido.

@@ -1762,6 +1762,66 @@ class TestPagamentoNaVozPassiva(unittest.TestCase):
             self.assertEqual(S.scrub(a)[0], a, frase)
 
 
+class TestRelatoESinonimos(unittest.TestCase):
+    """Relato longo sem "?" pede mais evidência; sinônimos do dia a dia da operação.
+    Ajustado só com o conjunto de desenvolvimento de um autor alheio (avaliacao/independente)."""
+
+    BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    def _api(self):
+        from sinapse.api import Api
+        api = Api(Store(), self.BASE)
+        with open(os.path.join(self.BASE, "fixtures", "conversas.json"), encoding="utf-8") as fh:
+            for c in json.load(fh)["conversas"]:
+                _, cap = api.post("/api/capture", c)
+                for it in cap["items"]:
+                    if it["kind"] in ("decisao", "regra"):
+                        api.post("/api/approve", {"source_id": cap["source_id"], "version": cap["version"],
+                                                  "item_id": it["id"], "text": it["text"], "substitui": []})
+        return api
+
+    def _hits(self, api, frase):
+        return [h["titulo"] for h in api.post("/api/recall", {"prompt": frase})[1]["hits"]]
+
+    def test_relato_pessoal_com_palavras_da_regra_fica_em_silencio(self):
+        api = self._api()
+        for frase in ("No meu videogame, a compra de uma ilha depende da aprovação do sócio.",
+                      "No desenho do meu sobrinho, a compra de uma nave dependia da aprovação do sócio."):
+            self.assertEqual(self._hits(api, frase), [], frase)
+
+    def test_pergunta_e_busca_curta_continuam_achando(self):
+        api = self._api()
+        for frase in ("Posso aprovar esta compra de R$ 800?", "No meu videogame não, na loja: posso aprovar "
+                      "uma compra de R$ 800 sem o sócio?", "cliente duplicado", "vou aprovar uma compra de R$ 800",
+                      "Preciso resolver a distribuição dos leads entre os atendentes hoje."):
+            self.assertTrue(self._hits(api, frase), frase)
+
+    def test_sinonimos_do_dia_a_dia(self):
+        self.assertEqual(recall._canon("chefe", "chef"), recall._canon("gerente", "gerent"))
+        self.assertEqual(recall._canon("liberou", "liberou"), "aprovacao")
+        self.assertEqual(recall._canon("levar", "lev"), recall._canon("entregue", "entreg"))
+        self.assertEqual(recall._canon("felinos", "felin"), recall._canon("gato", "gat"))
+        # palavra ambígua fica de fora: "pago" (anúncio pago) não vira pagamento de cliente
+        api = self._api()
+        self.assertEqual(self._hits(api, "O cliente pagou R$ 95 no pix."), [])
+
+    def test_casos_independentes_batem_com_o_readme(self):
+        sys.path.insert(0, os.path.join(self.BASE, "avaliacao"))
+        import avaliar
+        r = avaliar.independente(os.path.join(self.BASE, "avaliacao", "independente", "desenvolvimento.json"))
+        with open(os.path.join(self.BASE, "README.md"), encoding="utf-8") as fh:
+            readme = fh.read()
+        linhas = {"Palavras próximas: regra certa em 1º": r["perguntas"]["primeiro"],
+                  "Outras palavras: regra certa em 1º": r["parafrases"]["primeiro"],
+                  "Outras palavras: regra certa entre os achados": r["parafrases"]["entre_os_achados"],
+                  "Conversa pessoal com palavras do trabalho que acionou": r["pessoais"]["acionou"],
+                  "Conversa casual que acionou": r["casuais"]["acionou"]}
+        for rotulo, valor in linhas.items():
+            m = re.search(r"\| " + re.escape(rotulo) + r" \| [^|]+ \| (\d+)/\d+ \|", readme)
+            self.assertTrue(m, rotulo)
+            self.assertEqual(int(m.group(1)), valor, rotulo)
+
+
 class TestAvaliacaoMedida(unittest.TestCase):
     """Os números do README saem do script de avaliação — nada digitado à mão."""
 

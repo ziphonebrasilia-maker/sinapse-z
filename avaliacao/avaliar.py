@@ -4,6 +4,7 @@
     python3 avaliacao/avaliar.py               # conjunto de desenvolvimento (lavanderia)
     python3 avaliacao/avaliar.py reservados    # conjunto reservado (pet shop) — ver a ressalva no README
     python3 avaliacao/avaliar.py casuais       # conversa pessoal com palavras do trabalho (reservado)
+    python3 avaliacao/avaliar.py independente  # casos de um autor alheio ao desenvolvimento
     python3 avaliacao/avaliar.py --json        # números em JSON
 
 Passa pelo MESMO caminho da demo (sinapse/api.py): captura cada regra, aprova o
@@ -135,6 +136,52 @@ def casuais_reservadas(arquivo="casuais_reservadas.json"):
     return {"n": len(frases), "silencio": len(frases) - len(ruido), "ruido": ruido}
 
 
+def independente(caminho):
+    """Casos escritos por um autor ALHEIO ao desenvolvimento (avaliacao/independente/): aprova as 8
+    regras do negócio dele e mede, pelo mesmo caminho da página, a regra certa em 1º, as perguntas
+    úteis que ficaram sem resposta, os acionamentos em conversa pessoal e casual."""
+    with open(caminho, encoding="utf-8") as fh:
+        casos = json.load(fh)
+    api = Api(Store(), RAIZ)
+    id_de = {}
+    for r in casos["regras"]:
+        _, cap = api.post("/api/capture", {"source_id": "ind-" + r["id"], "title": "Independente " + r["id"],
+                                           "messages": [{"role": "user", "text": r["texto"]}]})
+        it = cap["items"][0]
+        st, ap = api.post("/api/approve", {"source_id": cap["source_id"], "version": cap["version"],
+                                           "item_id": it["id"], "text": it["text"], "substitui": []})
+        assert st == 200, ap
+        id_de[r["id"]] = ap["id"]
+    res = {"perguntas": _medir(api, casos["perguntas"], id_de),
+           "parafrases": _medir(api, casos["parafrases"], id_de)}
+    for chave in ("pessoais", "casuais"):
+        acionou = [m for m in casos[chave] if _ids(api, m)]
+        res[chave] = {"n": len(casos[chave]), "acionou": len(acionou), "frases": acionou}
+    if len(casos["pessoais"]) == 20:      # faixas definidas pelo autor: 0-7, 8-15, 16-19
+        res["pessoais_por_faixa"] = {
+            faixa: sum(1 for m in casos["pessoais"][a:b] if _ids(api, m))
+            for faixa, (a, b) in {"uma palavra (8)": (0, 8), "duas ou tres (8)": (8, 16),
+                                  "repete a regra (4)": (16, 20)}.items()}
+    return res
+
+
+def tabela_independente(r):
+    d, p = r["perguntas"], r["parafrases"]
+    linhas = ["| Medida | Resultado |", "|---|---|",
+              "| Pergunta com palavras próximas: regra certa em 1º | %s |" % _pct(d["primeiro"], d["n"]),
+              "| … sem resposta (silêncio) | %s |" % _pct(d["silencio"], d["n"]),
+              "| … só outra regra | %s |" % _pct(d["errado"], d["n"]),
+              "| Pergunta com outras palavras: regra certa em 1º | %s |" % _pct(p["primeiro"], p["n"]),
+              "| … regra certa entre os achados | %s |" % _pct(p["entre_os_achados"], p["n"]),
+              "| … sem resposta (silêncio) | %s |" % _pct(p["silencio"], p["n"]),
+              "| … só outra regra | %s |" % _pct(p["errado"], p["n"]),
+              "| Conversa pessoal com palavras do trabalho: acionou | %s |" % _pct(r["pessoais"]["acionou"], r["pessoais"]["n"]),
+              "| Conversa casual: acionou | %s |" % _pct(r["casuais"]["acionou"], r["casuais"]["n"])]
+    for faixa, n in r.get("pessoais_por_faixa", {}).items():
+        linhas.append("| … pessoal, %s | %d |" % (faixa, n))
+    return "\n".join(linhas)
+
+
 def _pct(a, b):
     return "%d/%d (%d%%)" % (a, b, round(100.0 * a / b)) if b else "0/0"
 
@@ -158,6 +205,21 @@ def tabela(r):
 
 
 if __name__ == "__main__":
+    if "independente" in sys.argv:
+        # python3 avaliacao/avaliar.py independente [arquivo.json]   (padrão: o de desenvolvimento)
+        extra = [a for a in sys.argv[1:] if a.endswith(".json")]
+        alvo = extra[0] if extra else os.path.join(RAIZ, "avaliacao", "independente", "desenvolvimento.json")
+        r = independente(alvo)
+        if "--json" in sys.argv:
+            print(json.dumps(r, ensure_ascii=False, indent=1))
+        else:
+            print(tabela_independente(r))
+            for k in ("perguntas", "parafrases"):
+                for x in r[k]["erros"]:
+                    print("  [%s] %s → esperado %s, veio %s" % (k, x["pergunta"], x["esperado"], x["resultado"]))
+            for m in r["pessoais"]["frases"] + r["casuais"]["frases"]:
+                print("  [acionou]", m)
+        sys.exit(0)
     if "casuais" in sys.argv:
         for arq, rotulo in (("casuais_reservadas.json", "vida pessoal"),
                             ("casuais_lazer_reservadas.json", "lazer e entretenimento")):
