@@ -65,7 +65,10 @@ _STOP_SRC = (
     "conseguir consegue precisamos resolvermos tentar tenta tento ajudar ajuda "
     "mesmo mesma mesmos mesmas quanta quantas quem cade "
     "pela pelo pelas pelos dum duma duns dumas numa nuns numas neste nesta nestes nestas nisto "
-    "deste desta destes destas daquele daquela daquilo naquele naquela naquilo aquilo"
+    "deste desta destes destas daquele daquela daquilo naquele naquela naquilo aquilo "
+    # intensidade e quantidade vaga ("cantou demais", "os demais", "bastante gente")
+    "demais bastante tanto tanta tantos tantas tão tao muita muitos muitas pouca poucos poucas "
+    "super meio incrível incrivel"
 )
 
 
@@ -285,7 +288,12 @@ _VIDA_PESSOAL = re.compile(
     r'academia|ferias|aniversario|familia|crianca|criancas|bebe)\b'
     r'|\b(no|na|do|da|pro|pra|ao)\s+(mercado|padaria|restaurante|academia|clube|bairro|igreja|'
     r'escola|faculdade|shopping|praia|cinema|churrasco|festa|parque|condominio|futebol|show)\b'
-    r'|\b(fim de semana|black friday|churrasco|ferias)\b')
+    r'|\b(fim de semana|black friday|churrasco|ferias)\b'
+    # lazer que não é ramo de negócio ("vi um anúncio pago no intervalo da novela", "assisti a um
+    # filme"); banda, música, show e filme ficam de fora: podem ser o próprio trabalho
+    r'|\b(novela|novelas|seriado|seriados|videogame|karaoke|netflix|torcida)\b'
+    r'|\bassist\w*\s+(?:(?:a|ao|o|os|um|uma|as|aos)\s+){0,2}(?:filme|filmes|novela|serie|series|seriado|'
+    r'jogo|jogos|show|partida|luta|desenho)\b')
 
 
 def _consultar_radicais(prompt, notes, cfg=None):

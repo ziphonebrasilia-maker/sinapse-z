@@ -38,7 +38,7 @@ turno). Na despedida, silêncio de novo.
 python3 server.py          # abre http://127.0.0.1:8770  (interface web, só memória)
 python3 server.py --state estado.json   # idem, com as aprovações sobrevivendo ao reinício
 python3 demo.py            # roda o arco completo no terminal (sem navegador)
-python3 -m unittest discover -s tests -v    # 154 testes
+python3 -m unittest discover -s tests -v    # 156 testes
 python3 avaliacao/avaliar.py               # números medidos (ver abaixo)
 ```
 
@@ -115,9 +115,15 @@ fila da padaria*, *a reunião de condomínio aprovou a pintura*), com **todas** 
 conversas de exemplo aprovadas — o cenário mais propenso a ruído: a memória fica em silêncio
 em **30/30 (100%)**. Esse conjunto foi escrito e congelado no commit `0e6de61` **antes** do
 ajuste que ele mede (marcas de vida pessoal — *minha mãe*, *no mercado*, *fim de semana* —
-pedem um termo a mais em comum para a busca disparar); antes do ajuste, dava 28/30. O ajuste
-nasceu de outra lista, de uma revisão independente, que ainda tem 2 frases que disparam
-(*anúncio pago*, *lead singer da banda*): o silêncio em conversa pessoal é medido, não garantido.
+pedem um termo a mais em comum para a busca disparar); antes do ajuste, dava 28/30. Um segundo
+conjunto, de **lazer** (*novela*, *filme*, *jogo*, *show* com palavras do trabalho), foi
+congelado no commit `2af290d` antes do ajuste seguinte (lazer que não é ramo de negócio —
+*novela*, *videogame*, *assisti a um filme* — também pede um termo a mais; *demais* e
+*bastante* deixaram de contar como assunto): dava 29/30 e agora dá **30/30 (100%)**. A frase
+que disparava (*assisti a um filme… aprovação do sócio*) orientou parte do ajuste, então esse
+30/30 não é cego. Os ajustes nasceram de listas de revisões independentes; nelas, *vi um
+anúncio pago de curso de inglês* ainda traz a regra do anúncio: o silêncio em conversa
+pessoal é medido, não garantido.
 
 Antes das correções de 28/11 (commit `32aadca`), o conjunto reservado dava 15/16 (94%)
 nas perguntas, 5/6 nos nomes com sinal e 1/2 nos valores de regra. As correções seguintes

@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Testes da demo Sinapse Z (stdlib unittest). Rode:  python3 -m unittest -v"""
+import json
 import os
 import re
 import sys
@@ -1571,6 +1572,34 @@ class TestPenteFinoIndependente(unittest.TestCase):
         self.assertEqual([h["id"] for h in recall.consultar(
             "Minha mãe perguntou: quem aprova compra acima de R$ 500?", notas)["hits"]], ["X"])
         self.assertEqual(recall.consultar("Minha mãe fez uma compra no mercado.", notas)["hits"], [])
+
+    def test_lazer_com_palavras_do_trabalho_fica_em_silencio(self):
+        # auditoria 1be215e: "Vi um anúncio pago de um filme antigo no intervalo da novela"
+        # trazia a regra do anúncio. Conjunto de lazer gravado antes do ajuste (2af290d).
+        sys.path.insert(0, os.path.join(self.BASE, "avaliacao"))
+        import avaliar
+        r = avaliar.casuais_reservadas("casuais_lazer_reservadas.json")
+        self.assertEqual(r["silencio"], r["n"], r["ruido"])
+        from sinapse.api import Api
+        api = Api(Store(), self.BASE)
+        with open(os.path.join(self.BASE, "fixtures", "conversas.json"), encoding="utf-8") as fh:
+            for c in json.load(fh)["conversas"]:
+                _, cap = api.post("/api/capture", c)
+                for it in cap["items"]:
+                    if it["kind"] in ("decisao", "regra"):
+                        api.post("/api/approve", {"source_id": cap["source_id"], "version": cap["version"],
+                                                  "item_id": it["id"], "text": it["text"], "substitui": []})
+        self.assertEqual(api.post("/api/recall", {"prompt": "Vi um anúncio pago de um filme antigo no "
+                                                            "intervalo da novela."})[1]["hits"], [])
+        # "assisti" só marca lazer com filme/novela/jogo/show: o treinamento continua trabalho
+        for pergunta in ("Assisti o treinamento: lead duplicado vai pra quem?",
+                         "Assisti à reunião e o sócio aprovou compra acima de R$ 1.000, pode?"):
+            self.assertTrue(api.post("/api/recall", {"prompt": pergunta})[1]["hits"], pergunta)
+
+    def test_intensidade_nao_conta_como_assunto(self):
+        # "cantou demais" casava "os demais" de uma regra
+        self.assertNotIn("demais", recall.termos("O lead singer da banda cantou demais ontem."))
+        self.assertNotIn("bastante", recall.termos("Tinha bastante gente na fila."))
 
     def test_pagina_sem_banco_avisa_e_guarda_no_armazenamento_simples(self):
         with open(os.path.join(self.BASE, "web", "app.js"), encoding="utf-8") as fh:
