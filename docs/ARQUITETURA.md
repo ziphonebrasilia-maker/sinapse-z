@@ -45,7 +45,8 @@ conversa fictícia ──► capture.Store.capture()
 - **Publicado (GitHub Pages):** a página carrega o Python no próprio navegador (Pyodide),
   lê os módulos de `sinapse/` e o cofre-demo listados em `web/manifesto.json` e chama
   `Api.chamar_json` direto — **sem servidor**. Cada visitante tem a sua sessão; o estado
-  aprovado fica no `localStorage` daquele navegador (botão para apagar). Nada é enviado.
+  aprovado fica no banco do próprio navegador (IndexedDB, com espelho no `localStorage`;
+  botão para apagar). Nada é enviado.
 
 ## Decisões de projeto
 
@@ -111,16 +112,23 @@ conversa fictícia ──► capture.Store.capture()
   candidatos sem tocar no estado; a interface só chama `/api/capture` depois que a pessoa
   confere (e, se quiser, edita) o título e cada fala, e envia exatamente o que está nos
   campos da prévia. Mudar a conversa de origem depois de abrir a prévia a invalida.
-- **Estado no navegador.** No modo publicado, depois de **toda** chamada à API a página
-  compara o arquivo de estado com o último salvo e, se mudou (captura, aprovação,
-  descarte), grava no `localStorage` — sem lista de rotas para esquecer. Se o navegador
-  recusar, a barra de status avisa.
-- **Várias abas, uma memória.** Cada aba tem o seu Python, mas o `localStorage` é um só.
-  Antes de **qualquer** chamada, a aba confere se outra aba mudou a memória e passa a usar
-  a versão de lá; o aviso `storage` do navegador faz o mesmo na hora e marca a prévia
-  aberta como desatualizada. No Python, o armazenamento relê o arquivo antes de ler ou
-  mudar e **recusa gravar** se ele mudou desde a última leitura — nenhuma aba (nem outro
-  processo com `--state`) grava uma cópia velha por cima do que outra já aprovou.
+- **Estado no navegador = uma transação por operação.** No modo publicado, a memória fica
+  no **IndexedDB** do navegador. **Toda** chamada à API vira **uma** transação de escrita:
+  ler a memória atual → aplicar no Python desta aba → gravar (sem lista de rotas para
+  esquecer). O navegador roda essas transações **uma de cada vez, mesmo entre abas**, e cada
+  uma enxerga tudo o que as anteriores gravaram — duas aprovações quase simultâneas em duas
+  abas viram duas aprovações em sequência, e nenhuma aba grava uma cópia velha por cima da
+  outra. Se a transação falhar, nada é gravado e o Python da aba volta à memória lida. O
+  "Apagar os dados" também é uma transação. O `localStorage` fica só como **espelho**,
+  escrito na ordem das transações: avisa as outras abas (evento `storage`, que marca a
+  prévia aberta como desatualizada) e deixa o estado legível para quem audita. (Por que não o
+  `localStorage` como verdade: cada aba lê uma cópia em cache dele, atualizada com atraso —
+  duas abas podiam partir da mesma versão.) Se o navegador recusar o banco, a barra de status
+  avisa que vale só até recarregar. No Python, o armazenamento também relê o arquivo antes de
+  ler ou mudar e **recusa gravar** se ele mudou desde a última leitura — vale para dois
+  processos com `--state`. No navegador, o Python grava o arquivo direto, sem renomear: no
+  sistema de arquivos em memória do Pyodide, um *rename* por cima deixa o nome antigo em
+  cache, e um arquivo apagado depois "voltava" com o conteúdo velho.
 - **Descartar é uma decisão.** `/api/discard` registra que o candidato não vira conhecimento;
   continuar a conversa não o traz de volta como pendente, e a API recusa aprová-lo.
 - **Conflito visível na busca.** Se duas regras vigentes encontradas tratam do mesmo

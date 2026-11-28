@@ -6,8 +6,9 @@
 
 const H = {"Content-Type": "application/json", "X-Sinapse-Lab": "local-demo"};
 const PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js";
-const CHAVE_ESTADO = "sinapse-demo-estado-v1";
-let ESTADO_SALVO = null;          // último estado gravado no localStorage deste navegador
+const CHAVE_ESTADO = "sinapse-demo-estado-v1";   // espelho no localStorage (e onde a versão antiga guardava)
+let ESTADO_SALVO = null;   // o estado (texto JSON) que o Python DESTA aba carregou por último
+let BANCO = null;          // IndexedDB: a memória deste navegador, compartilhada pelas abas
 const NO_NAVEGADOR = (() => {
   const q = new URLSearchParams(location.search).get("modo");
   if (q === "navegador") return true;
@@ -41,10 +42,8 @@ async function iniciarPython() {
     py.FS.writeFile(destino, await r.text());
   }
   py.FS.mkdirTree("/estado");
-  try {                                            // o que você aprovou antes, neste navegador
-    const salvo = localStorage.getItem(CHAVE_ESTADO);
-    if (salvo) { py.FS.writeFile("/estado/estado.json", salvo); ESTADO_SALVO = salvo; }
-  } catch (e) { /* sem armazenamento local: segue só em memória */ }
+  const salvo = await lerMemoriaInicial();         // o que você aprovou antes, neste navegador
+  if (salvo !== null) { py.FS.writeFile("/estado/estado.json", salvo); ESTADO_SALVO = salvo; }
   py.runPython([
     "import sys",
     "sys.path.insert(0, '/app')",
@@ -58,53 +57,136 @@ async function iniciarPython() {
 const PRONTO = NO_NAVEGADOR ? iniciarPython() : null;
 if (PRONTO) PRONTO.catch(e => aviso("✗ Não foi possível iniciar a demo: " + e.message + ". Recarregue a página.", "erro"));
 
-// Grava no navegador TODA mudança do estado, logo após cada chamada — sem lista de rotas
-// (uma lista esquecia o descarte). Compara com o último salvo: só escreve se mudou.
-function salvarEstado(py) {
-  let atual;
-  try { atual = py.FS.readFile("/estado/estado.json", {encoding: "utf8"}); }
-  catch (e) { return; }                            // nada gravado ainda
-  if (atual === ESTADO_SALVO) return;
-  try { localStorage.setItem(CHAVE_ESTADO, atual); ESTADO_SALVO = atual; }
-  catch (e) {
-    aviso("⚠ Este navegador não deixou salvar: o que você fez vale só até recarregar a página.", "erro");
+// MEMÓRIA DO NAVEGADOR (IndexedDB) — várias abas, uma memória.
+// Cada aba tem o seu Python. Toda operação vira UMA transação de escrita no banco do
+// navegador: ler a memória atual → aplicar no Python desta aba → gravar. O navegador roda
+// essas transações uma de cada vez, mesmo entre abas, e cada uma enxerga tudo o que as
+// anteriores gravaram — duas aprovações quase simultâneas viram duas aprovações em
+// sequência, e nenhuma aba grava uma cópia velha por cima da outra. (O localStorage fica só
+// como espelho: avisa as outras abas e deixa o estado legível para quem audita.)
+function abrirBanco() {
+  if (!BANCO) {
+    BANCO = new Promise((ok, falha) => {
+      let req;
+      try { req = indexedDB.open("sinapse-z-demo", 1); } catch (e) { falha(e); return; }
+      req.onupgradeneeded = () => req.result.createObjectStore("estado");
+      req.onsuccess = () => ok(req.result);
+      req.onerror = () => falha(req.error || new Error("sem banco no navegador"));
+    });
   }
+  return BANCO;
 }
-
-// DUAS ABAS: cada aba tem o seu Python, mas o localStorage é um só. Antes de QUALQUER
-// leitura ou gravação, a aba confere se outra aba mudou a memória e, se mudou, passa a
-// usar a versão de lá — assim ninguém grava uma cópia velha por cima do que a outra já
-// aprovou. (O armazenamento em Python também confere o arquivo antes de gravar.)
-function sincronizarAbas(py) {
-  let externo;
-  try { externo = localStorage.getItem(CHAVE_ESTADO); } catch (e) { return false; }
-  if (externo === ESTADO_SALVO) return false;
+function carregarNoPython(py, texto) {
   try {
-    if (externo === null) py.FS.unlink("/estado/estado.json");   // apagaram os dados lá
-    else py.FS.writeFile("/estado/estado.json", externo);
+    if (texto === null) py.FS.unlink("/estado/estado.json");
+    else py.FS.writeFile("/estado/estado.json", texto);
   } catch (e) { /* já não havia arquivo */ }
-  ESTADO_SALVO = externo;
-  return true;
+}
+function lerDoPython(py) {
+  try { return py.FS.readFile("/estado/estado.json", {encoding: "utf8"}); } catch (e) { return null; }
+}
+function espelhar(texto) {
+  try {
+    if (texto === null) localStorage.removeItem(CHAVE_ESTADO);
+    else localStorage.setItem(CHAVE_ESTADO, texto);
+  } catch (e) { /* espelho é opcional */ }
+}
+let AVISOU_SEM_BANCO = false;
+function semPersistencia() {
+  if (AVISOU_SEM_BANCO) return;
+  AVISOU_SEM_BANCO = true;
+  aviso("⚠ Este navegador não deixou salvar: o que você fizer vale só até recarregar a página.", "erro");
+}
+async function lerMemoriaInicial() {
+  let legado = null;
+  try { legado = localStorage.getItem(CHAVE_ESTADO); } catch (e) { /* sem localStorage */ }
+  try {
+    const db = await abrirBanco();
+    return await new Promise((ok, falha) => {
+      const tx = db.transaction("estado", "readwrite");
+      const loja = tx.objectStore("estado");
+      let valor = null;
+      const req = loja.get("estado");
+      req.onsuccess = () => {
+        valor = req.result === undefined ? null : req.result;
+        const marca = loja.get("migrado");
+        marca.onsuccess = () => {
+          // a versão antiga guardava no localStorage: importa UMA vez, na primeira abertura.
+          // Depois disso, banco vazio = "apagado" — o espelho (que pode estar atrasado) nunca
+          // ressuscita o que alguém apagou.
+          if (!marca.result) {
+            if (valor === null && legado !== null) { loja.put(legado, "estado"); valor = legado; }
+            loja.put(true, "migrado");
+          }
+        };
+      };
+      tx.oncomplete = () => ok(valor);
+      tx.onabort = tx.onerror = () => falha(tx.error);
+    });
+  } catch (e) { semPersistencia(); return legado; }
+}
+async function naMemoria(py, fn) {
+  let db;
+  try { db = await abrirBanco(); } catch (e) { semPersistencia(); return fn(); }
+  return new Promise((ok, falha) => {
+    let tx;
+    try { tx = db.transaction("estado", "readwrite"); }
+    catch (e) { semPersistencia(); try { ok(fn()); } catch (e2) { falha(e2); } return; }
+    const loja = tx.objectStore("estado");
+    let resultado, erro = null, atual = null, depois = null, mudouFora = false;
+    const req = loja.get("estado");
+    req.onsuccess = () => {
+      try {
+        atual = req.result === undefined ? null : req.result;
+        if (atual !== ESTADO_SALVO) { carregarNoPython(py, atual); ESTADO_SALVO = atual; mudouFora = true; }
+        resultado = fn();                              // o Python desta aba, sobre a memória atual
+        depois = lerDoPython(py);
+        if (depois !== atual) {
+          if (depois === null) loja.delete("estado"); else loja.put(depois, "estado");
+          espelhar(depois);                            // na ordem das transações
+        }
+      } catch (e) { erro = e; try { tx.abort(); } catch (e2) { /* já encerrada */ } }
+    };
+    tx.oncomplete = () => {
+      ESTADO_SALVO = depois;
+      if (mudouFora) setTimeout(outraAbaMudou, 0);
+      if (erro) falha(erro); else ok(resultado);
+    };
+    tx.onabort = tx.onerror = ev => {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      // nada foi gravado: o Python desta aba volta para a memória como estava
+      carregarNoPython(py, atual); ESTADO_SALVO = atual; espelhar(atual);
+      falha(erro || new Error("Não consegui guardar neste navegador. Nada foi guardado — tente de novo."));
+    };
+  });
 }
 function outraAbaMudou() {
   aviso("↻ Outra aba deste navegador mudou a memória; esta aba foi atualizada com ela.", "ok");
   if (typeof window.__previaDesatualizada === "function") window.__previaDesatualizada();
+  const itens = document.getElementById("cap-items");
+  if (itens && itens.querySelector(".item") && !itens.querySelector(".aviso-abas")) {
+    const a = document.createElement("div");
+    a.className = "state no aviso-abas";
+    a.textContent = "↻ Outra aba mudou a memória: algum cartão abaixo pode já ter sido decidido lá. " +
+                    "Se um clique for recusado, capture a conversa de novo para ver o estado atual.";
+    itens.prepend(a);
+  }
   setTimeout(() => loadVault(), 0);
 }
 if (NO_NAVEGADOR) {
+  // o espelho mudou em outra aba → atualiza a tela (a próxima operação já lê o banco)
   window.addEventListener("storage", ev => {
     if (ev.key !== CHAVE_ESTADO && ev.key !== null) return;
-    PRONTO.then(({py}) => { if (sincronizarAbas(py)) outraAbaMudou(); }).catch(() => {});
+    PRONTO.then(() => outraAbaMudou()).catch(() => {});
   });
 }
 
 async function api(path, body) {
   if (NO_NAVEGADOR) {
     const {py, API} = await PRONTO;
-    if (sincronizarAbas(py)) outraAbaMudou();
     const metodo = body === undefined ? "GET" : "POST";
-    const {status, body: data} = JSON.parse(API.chamar_json(metodo, path, body === undefined ? "" : JSON.stringify(body)));
-    if (metodo === "POST") salvarEstado(py);
+    const {status, body: data} = await naMemoria(py, () =>
+      JSON.parse(API.chamar_json(metodo, path, body === undefined ? "" : JSON.stringify(body))));
     if (status >= 400) throw new Error(data.error || ("Erro " + status));
     return data;
   }
@@ -124,8 +206,17 @@ if (NO_NAVEGADOR) {
   const zerar = document.getElementById("zerar");
   if (zerar) {
     zerar.classList.remove("hidden");
-    zerar.addEventListener("click", () => {
-      try { localStorage.removeItem(CHAVE_ESTADO); } catch (e) { /* nada a apagar */ }
+    zerar.addEventListener("click", async () => {
+      // apagar também é uma transação do banco: nenhuma aba grava "por cima" do que foi apagado
+      try {
+        const db = await abrirBanco();
+        await new Promise(ok => {
+          const tx = db.transaction("estado", "readwrite");
+          tx.objectStore("estado").delete("estado");
+          tx.oncomplete = tx.onabort = tx.onerror = ok;
+        });
+      } catch (e) { /* sem banco: só o espelho */ }
+      espelhar(null);
       location.reload();
     });
   }

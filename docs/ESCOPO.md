@@ -27,7 +27,7 @@
 ## Fora de escopo (consciente)
 
 - Autenticação/multiusuário (a aprovação é local, sem login — declarado na UI).
-- Persistência em banco. Na demo online, as aprovações ficam no armazenamento do próprio navegador (sobrevivem a recarregar a página; botão para apagar). Localmente, sem `--state` o estado é só de memória e o reinício zera o que foi aprovado; com `python3 server.py --state arquivo.json`, as aprovações sobrevivem ao reinício (arquivo JSON local, gravação atômica).
+- Persistência em banco. Na demo online, as aprovações ficam no banco do próprio navegador, IndexedDB (sobrevivem a recarregar a página; várias abas compartilham a mesma memória sem uma apagar a outra; botão para apagar). Localmente, sem `--state` o estado é só de memória e o reinício zera o que foi aprovado; com `python3 server.py --state arquivo.json`, as aprovações sobrevivem ao reinício (arquivo JSON local, gravação atômica).
 - Stemming pesado/NLP e sinônimos amplos (usa stopword list + radical leve + uma tabela
   pequena de sinônimos; paráfrase com vocabulário distante fica sem resposta — medido e
   declarado).

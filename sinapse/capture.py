@@ -19,6 +19,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 import threading
 import unicodedata
 import uuid
@@ -223,10 +224,18 @@ class Store:
             raise ValueError("A memória mudou em outra aba enquanto você revisava. Nada foi "
                              "guardado: confira de novo.")
         texto = json.dumps(data, ensure_ascii=False)
-        tmp = self.path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            fh.write(texto)
-        os.replace(tmp, self.path)  # troca atômica: nunca deixa arquivo parcial
+        if sys.platform == "emscripten":
+            # navegador (Pyodide): grava direto, SEM renomear — no sistema de arquivos em
+            # memória do navegador, um rename por cima deixa o nome antigo em cache e um
+            # arquivo apagado depois "volta" com o conteúdo velho. Lá a atomicidade já vem da
+            # transação do banco do navegador (uma operação por vez, mesmo entre abas).
+            with open(self.path, "w", encoding="utf-8") as fh:
+                fh.write(texto)
+        else:
+            tmp = self.path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                fh.write(texto)
+            os.replace(tmp, self.path)  # troca atômica: nunca deixa arquivo parcial
         self._texto_disco = texto
 
     # -- captura --------------------------------------------------------- #

@@ -906,7 +906,7 @@ class TestTituloDescarteEAprovacaoFiel(unittest.TestCase):
 
     def test_pagina_salva_o_estado_depois_de_toda_chamada_sem_lista_de_rotas(self):
         js = self._js()
-        self.assertIn('if (metodo === "POST") salvarEstado(py);', js)
+        self.assertIn("await naMemoria(py, () =>", js)               # TODA chamada passa pela memória
         self.assertNotRegex(js, r'path === "/api/(capture|approve|discard)"')
 
     def test_descarte_persiste_e_volta_como_descartado_apos_recarregar(self):
@@ -1428,6 +1428,22 @@ class TestDuasAbas(unittest.TestCase):
         with self.assertRaises(ValueError):                     # B nunca releu o arquivo
             B.store._persist(B.store.data)
 
+    def test_no_navegador_grava_sem_renomear(self):
+        """No Pyodide, um rename por cima deixava o nome antigo em cache e um arquivo
+        apagado "voltava" com o conteúdo velho (dados apagados ressurgiam)."""
+        import sinapse.capture as cap
+        p = os.path.join(tempfile.mkdtemp(), "estado.json")
+        st = Store(p)
+        antes = cap.sys.platform
+        cap.sys.platform = "emscripten"
+        try:
+            st.capture({"source_id": "x", "title": "t", "messages": [{"role": "user", "text": "Regra: teste."}]})
+        finally:
+            cap.sys.platform = antes
+        self.assertFalse(os.path.exists(p + ".tmp"))
+        with open(p, encoding="utf-8") as fh:
+            self.assertIn("teste", fh.read())
+
     def test_apagar_dados_numa_aba_vale_na_outra(self):
         p, A, B = self._abas()
         self._aprova(A, "Escala de cordas", self.NAILON)
@@ -1435,10 +1451,19 @@ class TestDuasAbas(unittest.TestCase):
         os.remove(p)                                            # "Apagar os dados" na aba A
         self.assertFalse(B.store.snapshot()["sources"])
 
-    def test_pagina_sincroniza_as_abas_antes_de_cada_chamada(self):
+    def test_pagina_le_aplica_e_grava_numa_transacao_do_banco(self):
+        """Auditoria f4b30d0: aprovações quase simultâneas em duas abas — a última gravação
+        apagava a outra (o localStorage de cada aba é uma cópia em cache). Agora a memória
+        fica no IndexedDB e TODA operação é UMA transação de escrita: ler → aplicar → gravar;
+        o navegador as roda uma de cada vez, mesmo entre abas. Falha = nada gravado e o
+        Python da aba volta ao estado lido."""
         with open(os.path.join(self.BASE, "web", "app.js"), encoding="utf-8") as fh:
             js = fh.read()
-        self.assertIn("if (sincronizarAbas(py)) outraAbaMudou();", js)
+        self.assertIn('indexedDB.open("sinapse-z-demo", 1)', js)
+        self.assertGreaterEqual(js.count('db.transaction("estado", "readwrite")'), 3)  # operação, carga, apagar
+        self.assertIn("resultado = fn();", js)                       # o Python roda DENTRO da transação
+        self.assertIn("carregarNoPython(py, atual); ESTADO_SALVO = atual;", js)   # abortou: volta
+        self.assertNotIn("localStorage.setItem(CHAVE_ESTADO, atual); ESTADO_SALVO", js)  # cache não é a verdade
         self.assertIn('window.addEventListener("storage"', js)
 
 
