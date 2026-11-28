@@ -2,7 +2,7 @@
 """Avaliação reproduzível do Sinapse Z num domínio que a demo não usa (lavanderia fictícia).
 
     python3 avaliacao/avaliar.py               # conjunto de desenvolvimento (lavanderia)
-    python3 avaliacao/avaliar.py reservados    # conjunto reservado (pet shop), nunca usado p/ ajustar
+    python3 avaliacao/avaliar.py reservados    # conjunto reservado (pet shop) — ver a ressalva no README
     python3 avaliacao/avaliar.py --json        # números em JSON
 
 Passa pelo MESMO caminho da demo (sinapse/api.py): captura cada regra, aprova o

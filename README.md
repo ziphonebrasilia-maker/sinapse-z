@@ -38,7 +38,7 @@ turno). Na despedida, silêncio de novo.
 python3 server.py          # abre http://127.0.0.1:8770  (interface web, só memória)
 python3 server.py --state estado.json   # idem, com as aprovações sobrevivendo ao reinício
 python3 demo.py            # roda o arco completo no terminal (sem navegador)
-python3 -m unittest discover -s tests -v    # 126 testes
+python3 -m unittest discover -s tests -v    # 130 testes
 python3 avaliacao/avaliar.py               # números medidos (ver abaixo)
 ```
 
@@ -63,8 +63,10 @@ online só baixa a própria página e o Python do navegador, do CDN do Pyodide.)
    são marcados por regra fixa (rótulo *Decisão:/Regra:* ou fala como *ficou combinado
    que…*); só **Decisão** e **Regra** viram conhecimento, e **só com aprovação humana** (ou
    você **descarta**). Antes de guardar, uma **prévia** mostra o **título** e cada **fala** já
-   protegidos, editáveis, exatamente como serão gravados: nada é gravado sem você conferir
-   (mudar a conversa depois de abrir a prévia a invalida).
+   protegidos, editáveis, exatamente como serão gravados, o **destino** (conversa nova ou
+   versão N de uma já guardada) e **quais** decisões vêm herdadas e com que texto. Editar
+   dentro da prévia recalcula tudo isso — inclusive a fala editada já protegida — antes do
+   clique; nada é gravado sem você conferir.
    Se o candidato trata do mesmo assunto de uma regra **vigente**, a revisão avisa; aprovar
    como substituição manda a antiga para o **histórico** (fora da busca). Continuar a
    conversa não desfaz uma aprovação.
@@ -94,7 +96,7 @@ como saírem — inclusive os zeros dos limites declarados.
 | Medida | Lavanderia (desenvolvimento) | Pet shop (reservado) |
 |---|---|---|
 | Pergunta sobre uma regra aprovada: a regra certa vem em 1º | 27/30 (90%) | 16/16 (100%) |
-| … a regra certa vem entre os achados | 27/30 (90%) | 16/16 (100%) |
+| … a regra certa vem entre os achados | 28/30 (93%) | 16/16 (100%) |
 | Conversa casual fica em silêncio | 25/25 (100%) | 15/15 (100%) |
 | Mesma pergunta: silêncio antes de aprovar, regra depois | 27/30 (90%) | 16/16 (100%) |
 | Regra aprovada sem editar fica igual ao texto proposto | 10/10 (100%) | 8/8 (100%) |
@@ -113,8 +115,9 @@ vieram da lavanderia e de uma revisão independente (radicais das palavras, pre�
 uma lista maior de profissões) — mas eu vi a linha de base do reservado antes de fazê-las,
 e a lista de profissões inclui *veterinário*, palavra de um caso dele. Então o reservado
 **não é mais cego**: um conjunto inédito, escrito por outra pessoa, seria a medida
-definitiva. As três perguntas que a lavanderia ainda erra pedem sinônimo (*úmido × seco*,
-*abandonada × esquecida*) ou têm duas regras possíveis (*tênis × máquina*). A proteção é
+definitiva. Na lavanderia, duas perguntas ficam em silêncio — uma pede sinônimo (*úmido ×
+seco*), a outra tem duas regras possíveis (*tênis × máquina*) — e em *roupa abandonada* a
+regra certa aparece, mas não em 1º. Nenhuma pergunta traz só a regra errada. A proteção é
 medida frase a frase (`scrub`); a busca, pelo mesmo caminho da página, sem cliques.
 
 ---

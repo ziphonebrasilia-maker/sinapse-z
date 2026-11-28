@@ -113,7 +113,7 @@ candidato ou superada) e **fonte**. Inclui a decisão que acabei de aprovar na f
 
 ## Checklist antes de subir ao palco
 
-- [ ] `python3 -m unittest discover -s tests -v` → 126 OK.
+- [ ] `python3 -m unittest discover -s tests -v` → 130 OK.
 - [ ] A demo online abre e mostra "Pronto" (e, de reserva, `python3 server.py` sobe local).
 - [ ] Testei os 4 passos no navegador.
 - [ ] `python3 demo.py` funciona (plano B).

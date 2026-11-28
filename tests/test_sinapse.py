@@ -1293,6 +1293,79 @@ class TestDestinoDaPrevia(unittest.TestCase):
             self.assertIn("if not antes[q[\"texto\"]] and", fh.read())
 
 
+class TestHerancaVisivel(unittest.TestCase):
+    """Auditoria de 28/11 (f955a5b): trocar uma aprovação herdada por outra mantinha a
+    contagem ("1 já aprovado") e gravava sem nova conferência. Agora a prévia mostra QUAL
+    decisão vem herdada (e com que texto) e o servidor confere isso ao gravar."""
+
+    BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    T = "Papéis da encadernadora"
+
+    def _base(self):
+        from sinapse.api import Api
+        a = Api(Store(), self.BASE)
+        _, cap = a.post("/api/capture", {"por_titulo": True, "title": self.T, "messages": [
+            {"role": "user", "text": "Regra: os convites usam papel de 120 gramas."},
+            {"role": "user", "text": "Regra: os catálogos usam papel de 200 gramas."}]})
+        c, k = cap["items"]
+        a.post("/api/approve", {"source_id": cap["source_id"], "version": 1, "item_id": c["id"],
+                                "text": c["text"], "substitui": []})
+        a.post("/api/approve", {"source_id": cap["source_id"], "version": 1, "item_id": k["id"],
+                                "text": "os catálogos usam papel de 240 gramas.", "substitui": []})
+        return a
+
+    @staticmethod
+    def _mostrado(p):
+        return [[i["kind"], i["text"], i["status"], i.get("approved_text", "")]
+                for i in p["items"] if i["kind"] in ("decisao", "regra")]
+
+    def test_trocar_a_heranca_com_a_tela_antiga_nao_grava(self):
+        a = self._base()
+        neutra = {"role": "user", "text": "Conferir o estoque amanhã."}
+        v2 = {"por_titulo": True, "title": self.T, "messages": [
+            {"role": "user", "text": "Regra: os convites usam papel de 120 gramas."}, neutra]}
+        _, p = a.post("/api/preview", v2)
+        troca = {**v2, "messages": [{"role": "user", "text": "Regra: os catálogos usam papel de 200 gramas."}, neutra]}
+        antes = a.store.snapshot()
+        st, err = a.post("/api/capture", {**troca, "esperado_versoes": 1, "esperado_fonte": p["source_id"],
+                                          "esperado_itens": self._mostrado(p)})
+        self.assertEqual(st, 400)
+        self.assertIn("herdadas", err["error"])
+        self.assertEqual(a.store.snapshot(), antes)
+        _, p2 = a.post("/api/preview", troca)              # a tela recalculada mostra 240 g
+        self.assertEqual(p2["items"][0]["approved_text"], "os catálogos usam papel de 240 gramas.")
+        self.assertEqual(p2["items"][0]["herdado_de"], 1)
+        st, cap = a.post("/api/capture", {**troca, "esperado_versoes": 1, "esperado_fonte": p2["source_id"],
+                                          "esperado_itens": self._mostrado(p2)})
+        self.assertEqual((st, cap["version"]), (200, 2))
+        self.assertEqual(cap["items"][0]["approved_text"], "os catálogos usam papel de 240 gramas.")
+
+    def test_recaptura_identica_e_anunciada_como_ja_guardada(self):
+        a = self._base()
+        conv = {"por_titulo": True, "title": self.T, "messages": [
+            {"role": "user", "text": "Regra: os convites usam papel de 120 gramas."},
+            {"role": "user", "text": "Regra: os catálogos usam papel de 200 gramas."}]}
+        _, p = a.post("/api/preview", conv)
+        self.assertTrue(p["duplicada"])
+        self.assertEqual(p["continua_versao"], 1)
+        st, cap = a.post("/api/capture", {**conv, "esperado_versoes": 1, "esperado_fonte": p["source_id"],
+                                          "esperado_itens": self._mostrado(p)})
+        self.assertEqual((st, cap["duplicate"], cap["version"]), (200, True, 1))
+
+    def test_pagina_mostra_quais_decisoes_e_a_fala_protegida(self):
+        with open(os.path.join(self.BASE, "web", "app.js"), encoding="utf-8") as fh:
+            js = fh.read()
+        self.assertIn("esperado_itens: decisoes(atual)", js)
+        self.assertIn("decisoes(p), protegidas(p)", js)         # reconfere pela identidade
+        self.assertIn("esta fala será gravada assim", js)
+        self.assertIn("guardada exatamente assim", js)
+
+    def test_busca_nao_casa_por_contracao(self):
+        r = recall.consultar("como pontuar um lead pela origem do anúncio?",
+                             vault.carregar(os.path.join(self.BASE, "vault_demo")))
+        self.assertEqual([h["id"] for h in r["hits"]], ["IDEIA-002"])
+
+
 class TestAvaliacaoMedida(unittest.TestCase):
     """Os números do README saem do script de avaliação — nada digitado à mão."""
 

@@ -182,11 +182,13 @@ function renderPrevia(prev, payload, origem) {
     const lbl = el("div", "previa-lbl", "");
     rotulos.push([lbl, `turno ${i + 1} · ${m.role === "user" ? "você" : "assistente"}`]);
     const ta = el("textarea"); ta.rows = 2; ta.value = m.text; ta.spellcheck = false;
-    box.append(lbl, ta);
-    return {role: m.role, ta};
+    const gravado = el("div", "meta gravado hidden", "");   // a fala editada, já protegida
+    box.append(lbl, ta, gravado);
+    return {role: m.role, ta, gravado};
   });
   const contagem = el("div", "previa-lbl contagem", "");
-  box.append(contagem);
+  const herdadas = el("ul", "herdadas", "");               // QUAIS decisões: revisão × herdadas
+  box.append(contagem, herdadas);
 
   // O DESTINO (conversa nova × versão N de uma já guardada) e as decisões herdadas
   // dependem do título e das falas FINAIS. Toda edição aqui recalcula a prévia; o
@@ -207,8 +209,12 @@ function renderPrevia(prev, payload, origem) {
             props.filter(it => it.status === "aprovado").length,
             props.filter(it => it.status === "descartado").length, props.length];
   };
+  const decisoes = p => p.items.filter(it => it.kind === "decisao" || it.kind === "regra")
+    .map(it => [it.kind, it.text, it.status, it.approved_text || ""]);
+  const protegidas = p => p.messages.map((m, i) => (campos[i] && m.text !== campos[i].ta.value) ? m.text : "");
   const resumoDe = p => JSON.stringify([p.continua_versao, p.continua_versao ? p.source_id : null,
-                                        p.title !== tituloFinal() ? p.title : "", contar(p)]);
+                                        !!p.duplicada, p.title !== tituloFinal() ? p.title : "",
+                                        decisoes(p), protegidas(p)]);
   let atual = prev, assinada = assinatura(), pendente = null, relogio = null, mostrado = "";
 
   function mostrar(p) {
@@ -231,9 +237,16 @@ function renderPrevia(prev, payload, origem) {
     const vaiGravar = p.title !== tituloFinal();
     tituloGravado.classList.toggle("hidden", !vaiGravar);
     tituloGravado.innerHTML = vaiGravar ? `🛡 o título será gravado assim: ${mark(p.title)}` : "";
+    protegidas(p).forEach((txt, i) => {             // fala editada: como ela fica gravada
+      campos[i].gravado.classList.toggle("hidden", !txt);
+      campos[i].gravado.innerHTML = txt ? `🛡 esta fala será gravada assim: ${mark(txt)}` : "";
+    });
     destino.classList.remove("velho");
     mostrado = resumoDe(p);
-    destino.textContent = p.continua_versao
+    destino.textContent = p.duplicada
+      ? `↪ Destino: esta conversa já está guardada exatamente assim (versão ${p.continua_versao}) — ` +
+        "guardar não cria versão nova."
+      : p.continua_versao
       ? `↪ Destino: a conversa já guardada com este título — guardar cria a versão ${p.continua_versao + 1} ` +
         `dela, e o que você já aprovou ou descartou nela continua valendo. Para começar outra conversa, mude o título.`
       : "↪ Destino: conversa nova (nenhuma conversa guardada tem este título).";
@@ -242,6 +255,14 @@ function renderPrevia(prev, payload, origem) {
     contagem.textContent = total
       ? `Candidatos para sua revisão: ${pend}` + (ja.length ? ` · ${ja.join(" · ")} nesse destino` : "")
       : "Nenhuma decisão ou regra detectada — nada vai virar conhecimento.";
+    // uma linha por decisão: o que vai para a revisão e o que vem herdado (e QUAL texto vale)
+    herdadas.innerHTML = p.items.filter(it => it.kind === "decisao" || it.kind === "regra").map(it => {
+      const rot = ({decisao: "decisão", regra: "regra"})[it.kind];
+      const vale = it.status === "aprovado"
+        ? `✓ já aprovada na v${it.herdado_de || p.continua_versao} — vale: “${mark(it.approved_text || it.text)}”`
+        : it.status === "descartado" ? `✗ já descartada na v${it.herdado_de || p.continua_versao}` : "→ vai para a sua revisão";
+      return `<li><span class="meta">${rot}:</span> “${mark(it.text)}” <span class="meta">${vale}</span></li>`;
+    }).join("");
   }
 
   async function recalcular() {
@@ -274,8 +295,8 @@ function renderPrevia(prev, payload, origem) {
         const p = await api("/api/preview", corpo());
         atual = p; assinada = assinatura(); mostrar(p);
         if (resumoDe(p) !== antes) {                   // o destino/herança mudou: conferir antes
-          st.textContent = "↻ A prévia mudou com o que você editou (destino, título ou decisões " +
-                           "herdadas). Confira acima e clique de novo.";
+          st.textContent = "↻ A prévia mudou com o que você editou (destino, título, fala protegida " +
+                           "ou decisão herdada). Confira acima e clique de novo.";
           return;
         }
       }
@@ -283,7 +304,8 @@ function renderPrevia(prev, payload, origem) {
       const enviadas = campos.map(c => ({role: c.role, text: c.ta.value}));
       // o servidor só grava no destino que esta tela mostrou
       const res = await api("/api/capture", {...corpo(), esperado_versoes: atual.continua_versao,
-                                              esperado_fonte: atual.continua_versao ? atual.source_id : null});
+                                              esperado_fonte: atual.continua_versao ? atual.source_id : null,
+                                              esperado_itens: decisoes(atual)});
       // conversa colada: se o título foi corrigido aqui, o formulário acompanha a correção
       if (origem === "colada" && titulo !== prev.title) document.getElementById("liv-tit").value = titulo;
       previaAberta = null;
@@ -302,7 +324,7 @@ function renderPrevia(prev, payload, origem) {
       }
     } catch (e) {
       st.textContent = e.message;
-      if (/destino/i.test(e.message)) recalcular().catch(() => {});   // mostra o destino de agora
+      if (/destino|herdad/i.test(e.message)) recalcular().catch(() => {});   // mostra o cálculo de agora
     }
   });
   cancelar.addEventListener("click", () => { clearTimeout(relogio); previaAberta = null; capItems.innerHTML = ""; capSanit.innerHTML = ""; });

@@ -77,13 +77,16 @@ conversa fictícia ──► capture.Store.capture()
   *"guardar cria a versão N dela"*); título novo ganha um id **aleatório**. Nenhum id é
   calculado a partir do título bruto (que poderia conter um nome).
 - **O destino que a tela mostra é o destino gravado.** Editar o título ou uma fala dentro
-  da prévia **recalcula** a prévia: destino (conversa nova × versão N de uma já guardada),
-  título que será gravado, decisões herdadas e trechos retidos. Se a pessoa clica antes de a
+  da prévia **recalcula** a prévia: destino (conversa nova × versão N de uma já guardada,
+  ou *já guardada exatamente assim*), título e falas como serão gravados (já protegidos),
+  **quais** decisões vão para a revisão e quais vêm herdadas — com o texto aprovado que vale
+  e a versão de origem — e trechos retidos. Se a pessoa clica antes de a
   tela refletir o texto atual, a página recalcula: se o destino, o título gravado ou as
-  decisões herdadas mudaram, mostra e pede para conferir de novo; se nada do que a tela
-  afirmava mudou, grava. E o servidor
-  confere: a captura leva o destino que a tela mostrou (`esperado_versoes`,
-  `esperado_fonte`) e, se o destino real for outro, **nada é gravado**.
+  decisões herdadas (identidade e texto, não só a contagem) ou as falas protegidas mudaram,
+  mostra e pede para conferir de novo; se nada do que a tela afirmava mudou, grava. E o
+  servidor
+  confere: a captura leva o destino e as decisões que a tela mostrou (`esperado_versoes`,
+  `esperado_fonte`, `esperado_itens`) e, se o real for outro, **nada é gravado**.
 - **Prévia = gravado.** Sanitizar de novo um texto já sanitizado dá o **mesmo** texto
   (idempotência, testada sobre todas as frases da demo e da avaliação); marcadores que já vêm
   da prévia são reservados (ninguém herda o número de outra pessoa); e a 1ª passada

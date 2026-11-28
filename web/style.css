@@ -130,3 +130,6 @@ footer{max-width:860px;margin:0 auto;padding:0 18px 34px;color:var(--silence);fo
 .previa textarea.retido,.previa input.retido{border-color:var(--warn);box-shadow:0 0 0 1px var(--warn)}
 .previa .destino{margin-top:6px;color:var(--ink)}
 .previa .destino.velho{color:var(--muted);font-style:italic}
+.previa .herdadas{margin:4px 0 8px;padding-left:18px;font-size:12.5px}
+.previa .herdadas li{margin:2px 0}
+.previa .gravado{margin:-4px 0 6px}

@@ -63,7 +63,9 @@ _STOP_SRC = (
     "resolver resolve resolvi resolvo resolvendo lembrar lembra lembro lembre lembrei "
     "garantir garante garanto mudar muda mudei mude mudar trocar troca envolver envolve "
     "conseguir consegue precisamos resolvermos tentar tenta tento ajudar ajuda "
-    "mesmo mesma mesmos mesmas quanta quantas quem cade"
+    "mesmo mesma mesmos mesmas quanta quantas quem cade "
+    "pela pelo pelas pelos dum duma duns dumas numa nuns numas neste nesta nestes nestas nisto "
+    "deste desta destes destas daquele daquela daquilo naquele naquela naquilo aquilo"
 )
 
 
@@ -278,6 +280,10 @@ def _consultar_radicais(prompt, notes, cfg=None):
                                    "titulo": n.get("titulo", "?"), "data": n.get("data", "?"),
                                    "fonte": n.get("fonte", "?"), "termos": espec}))
     fortes.sort(key=lambda x: -x[0])
+    # nota muito mais fraca que a primeira (2+ termos a menos) é coincidência, não assunto
+    if fortes:
+        topo = max(len(h["termos"]) for _, h in fortes)
+        fortes = [(s, h) for s, h in fortes if len(h["termos"]) >= topo - 1]
     hits = [h for _, h in fortes[:cfg["teto"]]]
     return {"hits": hits, "motivo": "ok" if hits else "sem-nota-forte", **base}
 

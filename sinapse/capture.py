@@ -278,15 +278,18 @@ class Store:
         A pessoa confere (e pode editar) o que vai para a memória antes da primeira
         gravação — o que a heurística deixar escapar, ela vê aqui. Um trecho retido
         pelo portão NÃO impede a prévia: ela aponta o turno, para a pessoa corrigir."""
-        sid, public, sanit, _, retidos = self._preparar(payload, permitir_retido=True)
+        sid, public, sanit, vhash, retidos = self._preparar(payload, permitir_retido=True)
         with self.lock:
             fonte = copy.deepcopy(self.data["sources"].get(sid, {}))
             sup = copy.deepcopy(self.data.get("superseded", {}))
         versoes = fonte.get("versions", [])
+        duplicada = bool(versoes) and versoes[-1]["hash"] == vhash
         return {"source_id": sid, "previa": True, "sanit": sanit, "title": public["title"],
                 "messages": public["messages"], "retidos": retidos,
-                "continua_versao": len(versoes),
-                "items": _herdar(_suggestions(public["messages"]), versoes, sid, sup)}
+                "continua_versao": len(versoes), "duplicada": duplicada,
+                # recaptura idêntica: as decisões são as da versão já guardada
+                "items": (copy.deepcopy(versoes[-1]["items"]) if duplicada
+                          else _herdar(_suggestions(public["messages"]), versoes, sid, sup))}
 
     def capture(self, payload):
         sid, public, sanit, vhash, _ = self._preparar(payload)
@@ -303,14 +306,25 @@ class Store:
                 raise ValueError("O destino mudou desde a prévia (conversa nova × versão de uma já "
                                  "guardada). Nada foi guardado: confira a prévia de novo.")
             source = data["sources"].setdefault(sid, {"id": sid, "versions": []})
-            if source["versions"] and source["versions"][-1]["hash"] == vhash:
+            duplicada = bool(source["versions"]) and source["versions"][-1]["hash"] == vhash
+            items = (source["versions"][-1]["items"] if duplicada else
+                     _herdar(_suggestions(public["messages"]), source["versions"], sid,
+                             data.get("superseded", {})))
+            # A tela também mostrou QUAIS decisões vão para a revisão e quais vêm herdadas
+            # (e com que texto aprovado). Se forem outras, nada é gravado.
+            itens_mostrados = payload.get("esperado_itens")
+            if isinstance(itens_mostrados, list):
+                reais = [[i["kind"], i["text"], i["status"], i.get("approved_text", "")]
+                         for i in items if i["kind"] in ("decisao", "regra")]
+                if itens_mostrados != reais:
+                    raise ValueError("As decisões herdadas mudaram desde a prévia. Nada foi "
+                                     "guardado: confira a prévia de novo.")
+            if duplicada:
                 v = source["versions"][-1]
                 return {"source_id": sid, "version": v["number"], "duplicate": True,
                         "sanit": sanit, "items": v["items"], "title": v["title"],
                         "messages": v["messages"]}
             number = len(source["versions"]) + 1
-            items = _herdar(_suggestions(public["messages"]), source["versions"], sid,
-                            data.get("superseded", {}))
             version = {**public, "hash": vhash, "number": number,
                        "captured_at": _now(), "items": items}
             source["versions"].append(version)

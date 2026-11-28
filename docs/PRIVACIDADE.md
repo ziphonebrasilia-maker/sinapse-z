@@ -12,7 +12,8 @@
    sanitizado); mudar a conversa de origem depois de abrir a prévia a **invalida** e pede
    nova conferência. Assim, o que a heurística não reconhecer é visto por um humano
    **antes** de chegar ao armazenamento. O texto de aprovação também passa pela proteção, e
-   o cartão aprovado mostra o texto **como foi gravado**.
+   o cartão aprovado mostra o texto **como foi gravado**. Uma fala ou título editado dentro da
+   prévia aparece, **antes** do clique, já protegido ("será gravado assim").
 3. **Mapa reverso nunca sai.** O mapa `[PESSOA#1] → nome original` existe só em memória,
    para o antes/depois, e é descartado ao fim do pedido. **Nunca** é gravado nem enviado
    (`sinapse/api.py` remove o campo antes de responder a `/api/sanitize`). Numa captura, um mapa
