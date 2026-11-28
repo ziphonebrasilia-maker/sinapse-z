@@ -4,8 +4,12 @@
 
 1. **Dados fictícios.** A demo usa a empresa inventada *TecnoFácil* e nomes/documentos
    inventados. Nenhum dado pessoal real aparece (regra 6.9 do Hack Brasil).
-2. **Sanitização antes de guardar.** Toda mensagem passa por `sanitize.scrub` antes de
-   qualquer armazenamento: infra → PII → nome por homógrafo → portão fail-closed.
+2. **Sanitização antes de guardar, e prévia antes da primeira gravação.** Toda mensagem
+   passa por `sanitize.scrub` antes de qualquer armazenamento. Na interface, capturar mostra
+   primeiro uma **prévia** do texto já protegido (`/api/preview`, que não grava nada); a
+   pessoa confere, pode editar o que escapou, e só então clica em *Guardar na memória*.
+   Assim, o que a heurística não reconhecer é visto por um humano **antes** de chegar ao
+   armazenamento.
 3. **Mapa reverso nunca sai.** O mapa `[PESSOA#1] → nome original` existe só em memória,
    para o antes/depois, e é descartado ao fim do pedido. **Nunca** é gravado nem enviado
    (`server.py` remove o campo antes de responder a `/api/sanitize`). Numa captura, um mapa
@@ -35,7 +39,7 @@
   (*atendente Vitória*, *gerente Mariana*), verbo de fala/ação depois (*Vitória pediu*,
   *Camila aprova*), companhia (*com Vitória*), aposição (*Vitória, a atendente*) ou
   **construção de nome** (*a cliente se chama Dalva*, *o nome completo da cliente é X*,
-  *Nome: X*). O papel pode ser **composto** (*gerente de palco Mirela*). O nome é redigido
+  *Nome: X*) e **vocativo** (*Obrigado, João*; *Bom dia, Rita*). O papel pode ser **composto** (*gerente de palco Mirela*). O nome é redigido
   **por inteiro** — nome, partículas e sobrenome (*Celina Figueiral*, *Maria da Silva*)
   viram um só marcador; o sobrenome não fica exposto. Trata **homógrafo**
   (pessoa × cidade × palavra): preposição de lugar preserva a cidade (*em Vitória*); artigo

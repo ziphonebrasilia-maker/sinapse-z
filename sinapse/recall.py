@@ -62,7 +62,8 @@ _STOP_SRC = (
     "tudo nada algo alguem alguém ninguem ninguém todo mundo isso tudo certo errado "
     "resolver resolve resolvi resolvo resolvendo lembrar lembra lembro lembre lembrei "
     "garantir garante garanto mudar muda mudei mude mudar trocar troca envolver envolve "
-    "conseguir consegue precisamos resolvermos tentar tenta tento ajudar ajuda"
+    "conseguir consegue precisamos resolvermos tentar tenta tento ajudar ajuda "
+    "mesmo mesma mesmos mesmas"
 )
 
 
@@ -125,7 +126,11 @@ def index(notes, cfg=None):
     df = {}
     enriched = []
     for n in notes:
-        tset = set(termos((n.get("titulo", "") + " " + n.get("corpo", "")), cfg, limit=40))
+        # nota aprovada a partir de uma conversa: o título é o NOME DA CONVERSA, não o
+        # assunto da regra — indexá-lo faria regras vizinhas da mesma conversa casarem
+        # por engano. Nesses casos só o corpo conta.
+        titulo = "" if n.get("titulo_conversa") else n.get("titulo", "")
+        tset = set(termos((titulo + " " + n.get("corpo", "")), cfg, limit=40))
         for t in tset:
             df[t] = df.get(t, 0) + 1
         enriched.append({**n, "termos": tset})
@@ -151,10 +156,39 @@ def separar(ps, cfg=None):
     return conversa, tema[:cfg.get("max_termos", 8)]
 
 
-def consultar(prompt, notes, cfg=None):
+_CUMPRIMENTO = re.compile(r'\b(oi|ola|bom dia|boa tarde|boa noite|tudo bem|tudo certo|e ai|'
+                          r'valeu|obrigad[oa]|ate amanha|ate logo|tchau)\b')
+_ANAFORA = re.compile(r'\b(mesmo|dela|dele|delas|deles|disso|desse|dessa|nisso|isso|'
+                      r'aquela|aquele|qual era)\b')
+
+
+def continuacao(prompt):
+    """A pergunta é continuação da anterior ('E qual era a cor mesmo?', 'E qual
+    delas?')? Pergunta curta que retoma o assunto, sem ser cumprimento/despedida."""
+    f = deacc(prompt or "").strip()
+    if "?" not in f or _CUMPRIMENTO.search(f):
+        return False
+    return f.startswith("e ") or bool(_ANAFORA.search(f))
+
+
+def consultar(prompt, notes, cfg=None, anterior=None):
     """Recall por mensagem. Devolve {'hits':[...], 'tema':[...], 'conversa':[...],
     'comuns':[...], 'motivo':...}. 'tema'/'conversa' expõem o separador; 'comuns'
-    são termos de tema derrubados pela rede de frequência (df)."""
+    são termos de tema derrubados pela rede de frequência (df).
+
+    `anterior` = mensagem anterior da conversa. Se a atual não acha nada sozinha E é
+    uma pergunta de CONTINUAÇÃO, a busca usa o assunto da anterior junto (marca
+    `continuacao: True`). Cumprimento e despedida nunca herdam assunto."""
+    r = _consultar(prompt, notes, cfg)
+    if not r["hits"] and anterior and continuacao(prompt):
+        r2 = _consultar(str(anterior) + " " + str(prompt), notes, cfg)
+        if r2["hits"]:
+            r2["continuacao"] = True
+            return r2
+    return r
+
+
+def _consultar(prompt, notes, cfg=None):
     cfg = {**DEFAULT_CFG, **(cfg or {})}
     notes = [n for n in notes if n.get("classe") != "SUPERADA"]   # só o que está vigente
     ps = (prompt or "").strip()
@@ -183,7 +217,8 @@ def consultar(prompt, notes, cfg=None):
     for n in enriched:
         espec = [t for t in sorted(sobrev_set) if t in n["termos"]]
         if len(espec) >= cfg["min_termos"]:
-            score = sum(3 if t in deacc(n.get("titulo", "")) else 1 for t in espec)
+            tit = "" if n.get("titulo_conversa") else deacc(n.get("titulo", ""))
+            score = sum(3 if t in tit else 1 for t in espec)
             # só METADADOS na resposta: o corpo é buscado à parte (abrir()) quando o
             # leitor pede para abrir a nota.
             fortes.append((score, {"id": n.get("id", "?"), "classe": n.get("classe", "CONSOLIDADO"),
@@ -248,6 +283,8 @@ def bloco(resultado):
     linhas = ["🧠 Metadados recuperados do cofre sobre este tema (referências; nenhum LLM recebe isto nesta demo):"]
     for h in hits:
         flag = " ⚠ pendente" if h["classe"] == "CANDIDATO" else ""
+        if h.get("conflito_com"):
+            flag += " ⚠ conflita com outra regra vigente"
         linhas.append(f"- [{h['classe']}{flag}] {h['titulo']} ({h['data']}) — termos: {', '.join(h['termos'])}")
     linhas.append("(Metadados só — abra a nota no cofre se precisar do conteúdo. Recall read-only, custo zero.)")
     return "\n".join(linhas)

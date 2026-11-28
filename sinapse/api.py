@@ -49,6 +49,20 @@ class Api:
                 it["sugere_substituir"] = bool(c) and recall.sugere_substituicao(it["text"])
         return res
 
+    def _marcar_conflitos(self, res, acervo):
+        """Se duas regras VIGENTES encontradas tratam do mesmo assunto (aprovadas sem
+        declarar substituição), avisa o leitor em vez de apresentá-las como se ambas
+        valessem sem ressalva."""
+        por_id = {n.get("id"): n for n in acervo}
+        hits = res.get("hits", [])
+        for h in hits:
+            outras = [por_id[o["id"]] for o in hits if o is not h and o["id"] in por_id]
+            nota = por_id.get(h["id"])
+            if nota and outras:
+                c = recall.conflitos(nota.get("corpo", ""), outras)
+                if c:
+                    h["conflito_com"] = [x["id"] for x in c]
+
     # -- rotas ------------------------------------------------------------ #
     def get(self, path):
         if path == "/healthz":
@@ -67,8 +81,13 @@ class Api:
             clean, info = scrub(str(payload.get("text", ""))[:20000])
             info.pop("mapa", None)                     # o mapa reverso nunca sai daqui
             return 200, {"clean": clean, "info": info}
+        if path == "/api/preview":
+            return 200, self._anotar_revisao(self.store.previa(payload))   # nada é gravado
         if path == "/api/capture":
             return 200, self._anotar_revisao(self.store.capture(payload))
+        if path == "/api/discard":
+            return 200, self.store.discard(payload.get("source_id"), payload.get("version"),
+                                           payload.get("item_id"))
         if path == "/api/approve":
             substitui = payload.get("substitui")
             if substitui is None:
@@ -80,7 +99,11 @@ class Api:
                                           payload.get("item_id"), payload.get("text", ""),
                                           substitui=substitui)
         if path == "/api/recall":
-            res = recall.consultar(str(payload.get("prompt", "")), self.acervo())
+            acervo = self.acervo()
+            anterior = payload.get("anterior")
+            res = recall.consultar(str(payload.get("prompt", ""))[:2000], acervo,
+                                   anterior=str(anterior)[:2000] if anterior else None)
+            self._marcar_conflitos(res, acervo)
             res["bloco"] = recall.bloco(res)
             return 200, res                            # só metadados (sem corpo)
         if path == "/api/note":

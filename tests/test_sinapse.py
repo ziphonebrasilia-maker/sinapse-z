@@ -713,6 +713,103 @@ class TestInterfaceHTTP(unittest.TestCase):
         self.assertTrue(it["sugere_substituir"])
 
 
+class TestPreviaDescarteEBusca(unittest.TestCase):
+    """Prévia sem gravar, descarte explícito, conflito marcado, título da conversa fora
+    da busca, pergunta de continuação e vocativo."""
+
+    BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    V1 = "Devolução de figurinos: a regra é devolver a caução em até quatro dias úteis após a vistoria."
+    V2 = "Devolução de figurinos: a regra é fotografar a costura antes de guardar a peça."
+    V4 = "Para figurinos, a regra é devolver a caução em sete dias úteis após a vistoria."
+
+    def _api(self, path=None):
+        from sinapse.api import Api
+        return Api(Store(path), self.BASE)
+
+    def _aprova(self, a, sid, txt, substitui=None, title="Livro de plantão"):
+        _, c = a.post("/api/capture", {"source_id": sid, "title": title,
+                                       "messages": [{"role": "user", "text": txt}]})
+        it = [i for i in c["items"] if i["status"] != "aprovado"][0]
+        body = {"source_id": c["source_id"], "version": c["version"], "item_id": it["id"], "text": it["text"]}
+        if substitui is not None:
+            body["substitui"] = substitui
+        return a.post("/api/approve", body)
+
+    def _corpos(self, a, q, anterior=None):
+        _, r = a.post("/api/recall", {"prompt": q, "anterior": anterior})
+        return [a.post("/api/note", {"id": h["id"]})[1]["corpo"] for h in r["hits"]], r
+
+    def test_previa_nao_grava_nada(self):
+        p = os.path.join(tempfile.mkdtemp(), "estado.json")
+        a = self._api(p)
+        st, pv = a.post("/api/preview", {"source_id": "x", "title": "t", "messages": [
+            {"role": "user", "text": "Ficou combinado que a coleta é na Rua das Argilas, 47."}]})
+        self.assertEqual(st, 200)
+        self.assertFalse(os.path.exists(p))                      # nenhuma gravação
+        self.assertIn("[ENDERECO#1]", pv["messages"][0]["text"])  # a pessoa vê o texto protegido
+        self.assertEqual(pv["items"][0]["status"], "pendente")
+
+    def test_previa_editada_e_guardada(self):
+        a = self._api()
+        _, pv = a.post("/api/preview", {"source_id": "e", "title": "t", "messages": [
+            {"role": "user", "text": "Decisão: falar com Zuleica sobre o lote."}]})
+        editado = pv["messages"][0]["text"].replace("Zuleica", "[PESSOA#9]")   # a pessoa corrige
+        st, cap = a.post("/api/capture", {"source_id": "e", "title": "t",
+                                          "messages": [{"role": "user", "text": editado}]})
+        self.assertEqual(st, 200)
+        self.assertNotIn("Zuleica", json_dump(a.store.snapshot()))
+
+    def test_descartar_e_continuar_a_conversa(self):
+        a = self._api()
+        _, c = a.post("/api/capture", {"source_id": "d", "title": "t",
+                                       "messages": [{"role": "user", "text": "Decisão: usar caixa âmbar."}]})
+        self.assertEqual(a.post("/api/discard", {"source_id": c["source_id"], "version": 1,
+                                                 "item_id": c["items"][0]["id"]})[0], 200)
+        _, c2 = a.post("/api/capture", {"source_id": "d", "title": "t", "messages": [
+            {"role": "user", "text": "Decisão: usar caixa âmbar."}, {"role": "user", "text": "Até amanhã."}]})
+        self.assertEqual(c2["items"][0]["status"], "descartado")   # não volta como pendente
+        self.assertEqual(a.store.notes(), [])
+
+    def test_titulo_da_conversa_nao_puxa_regra_vizinha(self):
+        a = self._api()
+        self._aprova(a, "v1", self.V1)
+        self._aprova(a, "v2", self.V2)
+        corpos, _ = self._corpos(a, "Em quanto tempo a oficina devolve a caução depois da vistoria dos figurinos?")
+        self.assertEqual(len(corpos), 1)
+        self.assertIn("caução", corpos[0])
+
+    def test_conflito_sem_substituicao_e_marcado_na_busca(self):
+        a = self._api()
+        self._aprova(a, "v1", self.V1)
+        self._aprova(a, "v4", self.V4, substitui=[])
+        _, r = self._corpos(a, "Qual o prazo da caução após a vistoria?")
+        self.assertEqual(len(r["hits"]), 2)
+        self.assertTrue(all(h.get("conflito_com") for h in r["hits"]))   # o leitor é avisado
+        self.assertIn("conflita com outra regra vigente", r["bloco"])
+
+    def test_pergunta_de_continuacao_usa_assunto_anterior(self):
+        a = self._api()
+        self._aprova(a, "lacre", "Regra: Para despachar capas de veludo, o lacre violeta é obrigatório nas caixas.")
+        q1 = "Que lacre vai nas caixas de capas de veludo?"
+        corpos, r = self._corpos(a, "E qual era a cor mesmo?", anterior=q1)
+        self.assertTrue(corpos and "violeta" in corpos[0])
+        self.assertTrue(r.get("continuacao"))
+        for social in ["Bom dia, tudo bem?", "e aí, tudo certo?", "Valeu, até amanhã!",
+                       "beleza, e qual o próximo passo?"]:
+            self.assertEqual(self._corpos(a, social, anterior=q1)[0], [], social)
+
+    def test_vocativo_e_sinal_de_pessoa(self):
+        for t, nome in [("Obrigado, João.", "João"), ("Valeu Ana, até amanhã!", "Ana"),
+                        ("Bom dia, Rita. Tudo certo?", "Rita")]:
+            self.assertNotIn(nome, S.scrub(t)[0], t)
+        self.assertEqual(S.scrub("Bom dia, tudo bem?")[0], "Bom dia, tudo bem?")
+
+
+def json_dump(obj):
+    import json as _j
+    return _j.dumps(obj, ensure_ascii=False)
+
+
 class TestModoNavegador(unittest.TestCase):
     """A página publicada roda o MESMO Python no navegador (Pyodide) via sinapse/api.py."""
 

@@ -30,9 +30,11 @@
    > por **contexto**. E é heurística: o que ela não reconhecer, eu ainda vejo na revisão."
 2. No Passo 3, digite `vou aprovar uma compra de R$ 800, pode?` → **🤫 silêncio**.
    > "Antes de eu aprovar, o sistema não sabe nada disso."
-3. No Passo 2, **Capturar** a conversa *"política de aprovação de compras"* e **Aprovar** a Decisão.
-   > "O sistema marcou a decisão por **regra fixa** — não é IA escolhendo. **Eu** aprovo.
-   > Só agora virou memória."
+3. No Passo 2, escolha *"política de aprovação de compras"* e clique **Capturar** → aparece a
+   **prévia**. Clique **Guardar na memória** e depois **Aprovar** na Decisão.
+   > "Antes de guardar, eu vejo o texto já protegido — nada vai pra memória sem eu conferir.
+   > O sistema marcou a decisão por **regra fixa**, não é IA escolhendo. **Eu** aprovo. Só
+   > agora virou memória."
 
 ## 1:00 – 2:20 · Lembrar na hora certa e evitar o erro (Passo 3)
 

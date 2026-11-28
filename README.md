@@ -24,7 +24,7 @@ primeira vez.
 python3 server.py          # abre http://127.0.0.1:8770  (interface web, só memória)
 python3 server.py --state estado.json   # idem, com as aprovações sobrevivendo ao reinício
 python3 demo.py            # roda o arco completo no terminal (sem navegador)
-python3 -m unittest discover -s tests -v    # 85 testes
+python3 -m unittest discover -s tests -v    # 92 testes
 ```
 
 Nada é instalado, nenhum hook é registrado, nenhuma conexão externa é aberta.
@@ -45,7 +45,9 @@ O servidor só escuta em `127.0.0.1` e não grava nada fora desta pasta.
    passa pela revisão humana (limites em `docs/PRIVACIDADE.md`).
 2. **Captura → revisão humana** — use uma conversa de exemplo ou **cole a sua**. Candidatos
    são marcados por regra fixa (rótulo *Decisão:/Regra:* ou fala como *ficou combinado
-   que…*); só **Decisão** e **Regra** viram conhecimento, e **só com aprovação humana**.
+   que…*); só **Decisão** e **Regra** viram conhecimento, e **só com aprovação humana** (ou
+   você **descarta**). Antes de guardar, uma **prévia** mostra o texto já protegido: nada é
+   gravado sem você conferir.
    Se o candidato trata do mesmo assunto de uma regra **vigente**, a revisão avisa; aprovar
    como substituição manda a antiga para o **histórico** (fora da busca). Continuar a
    conversa não desfaz uma aprovação.
@@ -58,6 +60,18 @@ O servidor só escuta em `127.0.0.1` e não grava nada fora desta pasta.
    superada) e **fonte** (conversa, versão, turno).
 
 ---
+
+## Limites conhecidos (ditos de propósito)
+
+- **Proteção de nomes é heurística, sem IA.** Reconhece nome com algum sinal de pessoa (cargo,
+  verbo, "se chama", vocativo, aposição); um nome **sem nenhum sinal** pode passar. Por isso a
+  captura mostra uma **prévia** do texto protegido antes de gravar qualquer coisa.
+- **Busca por palavras, mensagem a mensagem.** Uma paráfrase com vocabulário bem diferente da
+  regra pode não achar; perguntas de continuação (*"e qual era a cor mesmo?"*) usam o assunto
+  da pergunta anterior.
+- **Propostas por regra fixa.** Viram candidatas as linhas com *Decisão:/Regra:* e frases como
+  *"ficou combinado que…"*, *"a regra é…"*, *"decidimos…"*. Outras formas pedem o rótulo.
+- **Demo:** dados fictícios, aprovação sem login, um usuário por navegador.
 
 ## Estrutura
 

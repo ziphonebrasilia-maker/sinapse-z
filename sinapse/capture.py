@@ -94,21 +94,26 @@ def _suggestions(messages):
 
 
 def _herdar(items, versions):
-    """Uma aprovação não é revogada por continuar a conversa: se o mesmo candidato
-    (tipo + texto) já foi aprovado numa versão anterior, a nova versão já nasce com
-    esse status — o cartão reaberto mostra 'aprovado', não 'pendente'."""
-    aprovados = {}
+    """Uma decisão humana não é revogada por continuar a conversa: se o mesmo candidato
+    (tipo + texto) já foi aprovado ou descartado numa versão anterior, a nova versão já
+    nasce com esse status — o cartão reaberto não volta a 'pendente'."""
+    decididos = {}
     for v in versions:
         for it in v["items"]:
-            if it.get("status") == "aprovado":
-                aprovados.setdefault((it["kind"], it["text"]), (v["number"], it))
+            if it.get("status") in ("aprovado", "descartado"):
+                decididos[(it["kind"], it["text"])] = (v["number"], it)   # vale a decisão mais recente
     for it in items:
-        hit = aprovados.get((it["kind"], it["text"]))
-        if hit:
-            vnum, old = hit
+        hit = decididos.get((it["kind"], it["text"]))
+        if not hit:
+            continue
+        vnum, old = hit
+        if old["status"] == "aprovado":
             it.update(status="aprovado", approved_text=old["approved_text"],
                       reviewer=old.get("reviewer"), approved_at=old["approved_at"],
                       herdado_de=vnum)
+        else:
+            it.update(status="descartado", reviewer=old.get("reviewer"),
+                      discarded_at=old.get("discarded_at"), herdado_de=vnum)
     return items
 
 
@@ -163,7 +168,9 @@ class Store:
         os.replace(tmp, self.path)  # troca atômica: nunca deixa arquivo parcial
 
     # -- captura --------------------------------------------------------- #
-    def capture(self, payload):
+    def _preparar(self, payload):
+        """Valida e SANITIZA a conversa inteira, sem tocar no estado. Devolve
+        (sid, public, sanit, vhash). Retido pelo portão → ValueError seguro."""
         if not isinstance(payload, dict):
             raise ValueError("Conversa inválida.")
         source_id = payload.get("source_id")
@@ -175,7 +182,7 @@ class Store:
         messages, sanit = [], {"infra": 0, "pii": 0, "nomes": 0}
         bloqueios = []
         mapa = {}   # pseudônimos consistentes na conversa inteira; só em memória, nunca gravado
-        for idx, msg in enumerate(raw, 1):
+        for msg in raw:
             if (not isinstance(msg, dict) or msg.get("role") not in ("user", "assistant")
                     or not isinstance(msg.get("text"), str)):
                 raise ValueError("Cada mensagem exige role user/assistant e text.")
@@ -191,14 +198,27 @@ class Store:
         mapa.clear()
         if tinfo["held"]:
             bloqueios.append(("título", tinfo))
-        # PORTÃO FAIL-CLOSED: qualquer trecho retido aborta a captura ANTES de tocar o
-        # estado — nada de fonte, versão, item ou evento parcial. A mensagem de erro só
-        # cita categoria e local; nunca o conteúdo nem o mapa reverso.
+        # PORTÃO FAIL-CLOSED: qualquer trecho retido aborta ANTES de tocar o estado —
+        # nada de fonte, versão, item ou evento parcial. A mensagem de erro só cita
+        # categoria e local; nunca o conteúdo nem o mapa reverso.
         if bloqueios:
             raise ValueError(_motivo_bloqueio(bloqueios) + " Nada foi capturado.")
         public = {"title": title, "messages": messages}
-        vhash = _digest(repr(public))
-        sid = "fonte-" + _digest(source_id)[:12]
+        return "fonte-" + _digest(source_id)[:12], public, sanit, _digest(repr(public))
+
+    def previa(self, payload):
+        """PRÉVIA da captura: o texto JÁ sanitizado e os candidatos, sem gravar NADA.
+        A pessoa confere (e pode editar) o que vai para a memória antes da primeira
+        gravação — o que a heurística deixar escapar, ela vê aqui."""
+        sid, public, sanit, _ = self._preparar(payload)
+        with self.lock:
+            versoes = copy.deepcopy(self.data["sources"].get(sid, {}).get("versions", []))
+        return {"source_id": sid, "previa": True, "sanit": sanit, "title": public["title"],
+                "messages": public["messages"],
+                "items": _herdar(_suggestions(public["messages"]), versoes)}
+
+    def capture(self, payload):
+        sid, public, sanit, vhash = self._preparar(payload)
         with self.lock:
             data = copy.deepcopy(self.data)
             source = data["sources"].setdefault(sid, {"id": sid, "versions": []})
@@ -207,7 +227,7 @@ class Store:
                 return {"source_id": sid, "version": v["number"], "duplicate": True,
                         "sanit": sanit, "items": v["items"]}
             number = len(source["versions"]) + 1
-            items = _herdar(_suggestions(messages), source["versions"])
+            items = _herdar(_suggestions(public["messages"]), source["versions"])
             version = {**public, "hash": vhash, "number": number,
                        "captured_at": _now(), "items": items}
             source["versions"].append(version)
@@ -216,6 +236,28 @@ class Store:
             self.data = data
             return {"source_id": sid, "version": number, "duplicate": False,
                     "sanit": sanit, "items": version["items"]}
+
+    def discard(self, sid, version, item_id, actor="Revisor local (sem autenticação)"):
+        """DESCARTAR um candidato: decisão humana explícita de que aquilo não vira
+        conhecimento. Fica registrado e não volta como pendente ao continuar a conversa."""
+        with self.lock:
+            data = copy.deepcopy(self.data)
+            source = data["sources"].get(sid)
+            if not source or source["versions"][-1]["number"] != version:
+                raise ValueError("A conversa mudou. Reabra a versão atual antes de revisar.")
+            item = next((i for i in source["versions"][-1]["items"] if i["id"] == item_id), None)
+            if not item:
+                raise ValueError("Candidato não encontrado.")
+            if item["status"] == "aprovado":
+                raise ValueError("Item já aprovado; para mudar a regra, aprove uma nova que a substitua.")
+            if item["status"] == "descartado":
+                return {"discarded": True, "duplicate": True}
+            item.update(status="descartado", reviewer=actor, discarded_at=_now())
+            data["events"].append({"action": "descarte", "source_id": sid, "version": version,
+                                   "item_id": item_id, "at": item["discarded_at"]})
+            self._persist(data)
+            self.data = data
+            return {"discarded": True, "duplicate": False}
 
     # -- revisão (portão humano) ----------------------------------------- #
     def review(self, sid, version, item_id, text, actor="Revisor local (sem autenticação)",
@@ -289,7 +331,7 @@ class Store:
                         continue
                     seen.add(key)
                     out.append({"id": note_id(sid, version["number"], item["id"]),
-                                "titulo": version["title"],
+                                "titulo": version["title"], "titulo_conversa": True,
                                 "estado": "consolidado", "classe": "CONSOLIDADO",
                                 "fonte": f"{sid} · v{version['number']} · turno {item['turn']}",
                                 "data": _data_local(item["approved_at"]), "corpo": item["approved_text"]})

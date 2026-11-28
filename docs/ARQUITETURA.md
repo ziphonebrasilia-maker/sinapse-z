@@ -79,6 +79,17 @@ conversa fictícia ──► capture.Store.capture()
   mudança (*mudou, agora, substituindo…*), a substituição vem pré-marcada; senão, só o
   alerta. Aprovar com `substitui=[id]` marca a antiga como **SUPERADA**: sai da busca, fica
   no cofre como histórico com *substituída por*. Persiste com `--state`.
+- **Prévia antes de gravar.** `/api/preview` devolve o texto já sanitizado e os candidatos
+  sem tocar no estado; a interface só chama `/api/capture` depois que a pessoa confere
+  (e, se quiser, edita) o texto.
+- **Descartar é uma decisão.** `/api/discard` registra que o candidato não vira conhecimento;
+  continuar a conversa não o traz de volta como pendente.
+- **Conflito visível na busca.** Se duas regras vigentes encontradas tratam do mesmo
+  assunto (aprovadas sem declarar substituição), ambas vêm marcadas *conflita com outra
+  regra vigente* — o leitor não recebe duas normas como se as duas valessem.
+- **Pergunta de continuação.** *"E qual era a cor mesmo?"* sozinha não tem assunto; se a
+  mensagem é uma continuação (e não cumprimento ou despedida), a busca usa o assunto da
+  pergunta anterior. O título da conversa não entra na busca (evita puxar regra vizinha).
 - **Busca só com metadados.** `/api/recall` devolve classe, título, data, fonte, termos e
   `id` — **sem o corpo**. O corpo vem de `/api/note` só quando o leitor abre a nota.
 - **Fail-closed.** Na dúvida que o portão reconhece (resíduo, homógrafo ambíguo), retém em vez de deixar passar. A cobertura de nome

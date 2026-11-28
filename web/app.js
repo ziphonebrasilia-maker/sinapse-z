@@ -137,6 +137,52 @@ async function loadFixtures() {
   capSel.innerHTML = FIX.map((c, i) => `<option value="${i}">${esc(c.title)}</option>`).join("");
 }
 
+// PRÉVIA: o texto já protegido e os candidatos, ANTES de qualquer gravação. A pessoa
+// confere e pode editar; só "Guardar na memória" grava. O que a heurística deixar
+// escapar, ela vê aqui.
+function renderPrevia(prev, payload) {
+  capSanit.innerHTML =
+    `<span class="pill">infra <b>${prev.sanit.infra}</b></span>` +
+    `<span class="pill">PII <b>${prev.sanit.pii}</b></span>` +
+    `<span class="pill">nomes <b>${prev.sanit.nomes}</b></span>`;
+  capItems.innerHTML = "";
+  const box = el("div", "previa");
+  box.append(el("div", "previa-h",
+    "👁 Prévia — <b>nada foi guardado ainda</b>. Este é o texto já protegido. Se algo " +
+    "sensível escapou, edite aqui antes de guardar."));
+  const campos = prev.messages.map((m, i) => {
+    box.append(el("div", "previa-lbl", `turno ${i + 1} · ${m.role === "user" ? "você" : "assistente"}`));
+    const ta = el("textarea"); ta.rows = 2; ta.value = m.text; ta.spellcheck = false;
+    box.append(ta);
+    return {role: m.role, ta};
+  });
+  const props = prev.items.filter(it => it.kind === "decisao" || it.kind === "regra");
+  box.append(el("div", "previa-lbl", props.length
+    ? `Candidatos que vão para a revisão: ${props.length}` +
+      (prev.items.some(it => it.status === "aprovado") ? " (alguns já aprovados antes)" : "")
+    : "Nenhuma decisão ou regra detectada — nada vai virar conhecimento."));
+  const row = el("div", "row");
+  const ok = el("button", "primary", "Guardar na memória");
+  const cancelar = el("button", "", "Cancelar");
+  const st = el("div", "state no", "");
+  ok.addEventListener("click", async () => {
+    try {
+      const res = await api("/api/capture", {source_id: payload.source_id, title: payload.title,
+        messages: campos.map(c => ({role: c.role, text: c.ta.value}))});
+      renderItems(res);
+    } catch (e) { st.textContent = e.message; }
+  });
+  cancelar.addEventListener("click", () => { capItems.innerHTML = ""; capSanit.innerHTML = ""; });
+  row.append(ok, cancelar);
+  box.append(row, st);
+  capItems.append(box);
+}
+
+async function previaDe(payload) {
+  try { renderPrevia(await api("/api/preview", payload), payload); }
+  catch (e) { capItems.innerHTML = `<span class="held">${esc(e.message)}</span>`; }
+}
+
 function renderItems(res) {
   capSanit.innerHTML =
     `<span class="pill">infra <b>${res.sanit.infra}</b></span>` +
@@ -158,6 +204,10 @@ function renderItems(res) {
       `<div class="quote">turno ${it.turn}${origem} · “${esc(it.quote)}”</div>`;
     if (!aprovavel) {
       card.append(el("div", "state no", "ideia/pendência não vira conhecimento aprovado"));
+    } else if (it.status === "descartado") {
+      card.classList.add("descartado");
+      const herd = it.herdado_de ? ` (decisão mantida da v${it.herdado_de})` : "";
+      card.append(el("div", "state no", `✗ descartado${esc(herd)} — não vira conhecimento`));
     } else if (it.status === "aprovado") {
       // status REAL vindo do servidor (inclusive ao recapturar/continuar a conversa)
       card.classList.add("approved");
@@ -170,7 +220,16 @@ function renderItems(res) {
       const box = el("div", "appbox");
       const inp = el("input"); inp.type = "text"; inp.value = it.text;
       const btn = el("button", "primary", "Aprovar");
+      const desc = el("button", "", "Descartar");
       const st = el("div", "state no", "pendente — aguarda sua decisão");
+      desc.addEventListener("click", async () => {
+        try {
+          await api("/api/discard", {source_id: res.source_id, version: res.version, item_id: it.id});
+          card.classList.add("descartado"); st.className = "state no";
+          st.textContent = "✗ descartado — não vira conhecimento";
+          btn.disabled = true; desc.disabled = true; inp.disabled = true; marcas.forEach(x => { x.disabled = true; });
+        } catch (e) { st.textContent = e.message; }
+      });
       // alerta de conflito: regra vigente sobre o mesmo assunto
       const marcas = [];
       if (it.conflitos && it.conflitos.length) {
@@ -194,11 +253,11 @@ function renderItems(res) {
           card.classList.add("approved"); st.className = "state";
           st.textContent = "✓ aprovado — virou conhecimento" +
             (r.substitui && r.substitui.length ? ` · ${r.substitui.length} regra(s) antiga(s) foi(ram) para o histórico` : "");
-          btn.disabled = true; inp.disabled = true; marcas.forEach(x => { x.disabled = true; });
+          btn.disabled = true; desc.disabled = true; inp.disabled = true; marcas.forEach(x => { x.disabled = true; });
           loadVault();
         } catch (e) { st.className = "state no"; st.textContent = e.message; }
       });
-      box.append(inp, btn); card.append(box, st);
+      box.append(inp, btn, desc); card.append(box, st);
     }
     capItems.append(card);
   });
@@ -206,9 +265,7 @@ function renderItems(res) {
 
 document.getElementById("cap-go").addEventListener("click", async () => {
   try {
-    const conv = FIX[parseInt(capSel.value, 10)];
-    const res = await api("/api/capture", conv);
-    renderItems(res);
+    await previaDe(FIX[parseInt(capSel.value, 10)]);
   } catch (e) { capItems.innerHTML = `<span class="held">${esc(e.message)}</span>`; }
 });
 // conversa colada pelo próprio usuário: cada linha = uma fala dele; o mesmo título
@@ -218,9 +275,8 @@ document.getElementById("liv-go").addEventListener("click", async () => {
     const title = (document.getElementById("liv-tit").value || "Minha conversa").trim();
     const linhas = document.getElementById("liv-txt").value.split("\n").map(s => s.trim()).filter(Boolean);
     if (!linhas.length) throw new Error("Cole ao menos uma fala.");
-    const res = await api("/api/capture", {source_id: "colada:" + title, title,
-                                           messages: linhas.map(text => ({role: "user", text}))});
-    renderItems(res);
+    await previaDe({source_id: "colada:" + title, title,
+                    messages: linhas.map(text => ({role: "user", text}))});
   } catch (e) { capItems.innerHTML = `<span class="held">${esc(e.message)}</span>`; }
 });
 
@@ -242,16 +298,19 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 function scrollLog() { rcLog.scrollTop = rcLog.scrollHeight; }
 function addUser(msg) { rcLog.append(el("div", "msg user", esc(msg))); scrollLog(); }
-function addMem(hits) {
+function addMem(hits, continuacao) {
   const lis = hits.map(h => {
-    const flag = h.classe === "CANDIDATO" ? ` <span class="flag">⚠ pendente</span>` : "";
+    let flag = h.classe === "CANDIDATO" ? ` <span class="flag">⚠ pendente</span>` : "";
+    if (h.conflito_com && h.conflito_com.length)
+      flag += ` <span class="flag">⚠ conflita com outra regra vigente — confira qual vale</span>`;
     // A resposta da busca traz SÓ metadados. O corpo é pedido ao servidor apenas
     // quando o leitor abre a nota (o HUMANO lendo — nenhum LLM recebe isto).
     const open = `<details class="note-open" data-id="${esc(h.id)}"><summary>abrir decisão · ver fonte</summary>` +
                  `<div class="note-body">carregando…</div><div class="note-src"></div></details>`;
     return `<li>[${h.classe}]${flag} <b>${esc(h.titulo)}</b> <span class="meta">(${esc(h.data)})</span> — ${esc(h.termos.join(", "))}${open}</li>`;
   }).join("");
-  const box = el("div", "mem", `<div class="memh">🧠 metadados recuperados automaticamente nesta demo (referências do cofre — nenhum LLM recebe isto; clique para abrir a nota e a fonte)</div><ul>${lis}</ul>`);
+  const cont = continuacao ? `<div class="meta">↪ continuação: usei o assunto da sua pergunta anterior</div>` : "";
+  const box = el("div", "mem", `<div class="memh">🧠 metadados recuperados automaticamente nesta demo (referências do cofre — nenhum LLM recebe isto; clique para abrir a nota e a fonte)</div>${cont}<ul>${lis}</ul>`);
   box.querySelectorAll("details.note-open").forEach(d => {
     d.addEventListener("toggle", async () => {
       if (!d.open || d.dataset.carregado) return;
@@ -269,8 +328,8 @@ function addMem(hits) {
 function addSil(motivo) {
   const m = {"curto": "mensagem curta", "sem-termos-de-conteudo": "só palavras de conversa",
              "so-termos-genericos": "termos comuns demais", "sem-nota-forte": "nada forte no cofre"}[motivo] || motivo;
-  const dica = motivo === "sem-nota-forte" || motivo === "sem-termos-de-conteudo"
-    ? " · a busca lê só esta mensagem: cite o assunto (ex.: “lacre das caixas”)" : "";
+  const dica = motivo === "sem-nota-forte"
+    ? " · se for outra forma de dizer, cite o assunto com as palavras da regra" : "";
   rcLog.append(el("div", "sil", `🤫 silêncio — ${esc(m)} · nada injetado${esc(dica)}`));
   scrollLog();
 }
@@ -288,13 +347,15 @@ function addSep(res) {
     `<div class="sline"><span class="slbl">conversa</span> ${chips(res.conversa, "conv")}</div>` + comuns));
   scrollLog();
 }
+let ultimoAssunto = null;   // última mensagem que tinha assunto (para perguntas de continuação)
 async function onMessage(msg) {
   if (!msg.trim()) return;
   addUser(msg);
   try {
-    const res = await api("/api/recall", {prompt: msg});   // dispara sozinho a cada mensagem
+    const res = await api("/api/recall", {prompt: msg, anterior: ultimoAssunto});  // dispara sozinho
     addSep(res);                                           // expõe o separador tema × conversa
-    if (res.hits && res.hits.length) addMem(res.hits); else addSil(res.motivo);
+    if (res.hits && res.hits.length) addMem(res.hits, res.continuacao); else addSil(res.motivo);
+    if (!res.continuacao && res.tema && res.tema.length >= 2) ultimoAssunto = msg;
   } catch (e) { addSil(e.message); }
 }
 rcPlay.addEventListener("click", async () => {

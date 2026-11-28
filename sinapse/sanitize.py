@@ -75,6 +75,10 @@ _SPEECH = {
 _NAMING_DIRECT = {"chama", "chamo", "chamava", "chamam", "chamada", "chamado",
                   "chamados", "chamadas"}
 _NAMING_NOUN = {"nome", "apelido", "sobrenome"}
+# VOCATIVO: nome logo depois de agradecimento/saudação ("Obrigado, João", "Valeu
+# Ana", "Bom dia, Rita") — quem é chamado assim é pessoa.
+_VOCATIVO = {"obrigado", "obrigada", "valeu", "oi", "ola", "tchau", "parabens"}
+_VOCATIVO_VIRGULA = {"dia", "tarde", "noite"}      # "Bom dia, Rita" (exige a vírgula)
 # Partículas que ligam partes de um nome completo ("Maria da Silva").
 _PARTICLES = {"da", "de", "do", "das", "dos"}
 # Palavras que NUNCA são nome, mesmo capitalizadas (início de frase, marcadores,
@@ -294,7 +298,9 @@ def _redact_names(text, mp, counts):
                   or (prev_raw in ("é", "É") and any(pw in _NAMING_NOUN for _, pw in back))
                   or (i > 0 and deacc(toks[i - 1].group(0)) in _NAMING_NOUN
                       and re.fullmatch(r'\s*:\s*', text[toks[i - 1].end():m.start()]) is not None))
-        strong = role_before or speech_after or person_prep or appos or naming
+        gap_prev = text[toks[i - 1].end():m.start()] if back else ""
+        vocativo = prev in _VOCATIVO or (prev in _VOCATIVO_VIRGULA and "," in gap_prev)
+        strong = role_before or speech_after or person_prep or appos or naming or vocativo
         place = prev in _PLACE_PREP                      # sinal de lugar (cidade)
         weak = prev in _ARTICLE                          # só artigo -> pessoa possível, ambíguo
         alone = end_i == i
