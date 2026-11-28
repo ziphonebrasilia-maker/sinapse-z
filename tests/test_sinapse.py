@@ -1603,7 +1603,8 @@ class TestPenteFinoIndependente(unittest.TestCase):
             js = fh.read()
         self.assertIn("(mesmo se você mudar o título)", js)                 # exemplo: não é por título
         self.assertIn("fica igual ao de uma conversa já guardada", js)      # colisão após a proteção
-        self.assertIn("como foi guardada (já protegida)", js)               # continuação parte do gravado
+        self.assertIn("agora mostra a conversa como foi guardada (já protegida)", js)   # continuação parte do gravado
+        self.assertIn("livTxt.after(nota)", js)                             # junto do formulário, fora dos cartões
         self.assertIn("foi substituída depois desta busca", js)             # achado antigo aberto
         inval = js[js.index("function invalidarPrevia"):js.index("function renderPrevia")]
         self.assertIn("fecharPrevia();", inval)                             # sem recálculo órfão

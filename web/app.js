@@ -572,9 +572,12 @@ function renderPrevia(prev, payload, origem) {
         const antes = [livTit.value, livTxt.value];
         livTit.value = res.title !== undefined ? res.title : titulo;
         if (gravadas) livTxt.value = gravadas;
-        if (antes[0] !== livTit.value || antes[1] !== livTxt.value)
-          capItems.prepend(el("div", "meta", "↪ O formulário “cole uma conversa sua” agora mostra a conversa " +
-            "como foi guardada (já protegida). Para continuar a conversa, acrescente linhas a ela."));
+        // a nota fica JUNTO do formulário (não entre os cartões de revisão)
+        let nota = document.getElementById("liv-nota");
+        if (!nota) { nota = el("div", "meta"); nota.id = "liv-nota"; livTxt.after(nota); }
+        nota.textContent = (antes[0] !== livTit.value || antes[1] !== livTxt.value)
+          ? "↪ Este formulário agora mostra a conversa como foi guardada (já protegida). Para " +
+            "continuar a conversa, acrescente linhas a ela." : "";
       }
       // o que você editou também passou pela proteção: se algo mudou ao gravar, mostra
       const mudou = [];
