@@ -292,6 +292,16 @@ class Store:
         sid, public, sanit, vhash, _ = self._preparar(payload)
         with self.lock:
             data = copy.deepcopy(self.data)
+            # A tela diz para onde vai gravar (conversa nova ou versão N de uma existente).
+            # Se o destino real for outro (título editado depois do cálculo, outra aba…),
+            # nada é gravado: a pessoa confere a prévia de novo.
+            existentes = len(data["sources"].get(sid, {}).get("versions", []))
+            esperado = payload.get("esperado_versoes")
+            fonte_esperada = payload.get("esperado_fonte")
+            if ((isinstance(esperado, int) and not isinstance(esperado, bool) and esperado != existentes)
+                    or (isinstance(fonte_esperada, str) and fonte_esperada != sid)):
+                raise ValueError("O destino mudou desde a prévia (conversa nova × versão de uma já "
+                                 "guardada). Nada foi guardado: confira a prévia de novo.")
             source = data["sources"].setdefault(sid, {"id": sid, "versions": []})
             if source["versions"] and source["versions"][-1]["hash"] == vhash:
                 v = source["versions"][-1]
@@ -407,7 +417,9 @@ class Store:
                                 "titulo": version["title"], "titulo_conversa": True,
                                 "estado": "consolidado", "classe": "CONSOLIDADO",
                                 "fonte": f"{sid} · v{version['number']} · turno {item['turn']}",
-                                "data": _data_local(item["approved_at"]), "corpo": item["approved_text"]})
+                                "data": _data_local(item["approved_at"]), "corpo": item["approved_text"],
+                                # para comparar o texto aprovado com a fala (já protegida) de origem
+                                "citacao": item.get("quote", ""), "proposta": item.get("text", "")})
         return out
 
     def superseded(self):

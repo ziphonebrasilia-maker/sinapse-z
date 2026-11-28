@@ -1165,10 +1165,10 @@ class TestPenteFino28(unittest.TestCase):
         a = self._api()
         self._aprova(a, "lac", "Regra: Para despachar capas de veludo, o lacre violeta é obrigatório nas caixas.")
         q1 = "Que lacre vai nas caixas de capas de veludo?"
-        for q in ("E qual era a cor mesmo?", "E o prazo?", "e quanto era mesmo?"):
+        for q in ("E qual era a cor mesmo?", "E o prazo?", "e quanto era mesmo?", "E quantas eram mesmo?"):
             self.assertTrue(a.post("/api/recall", {"prompt": q, "anterior": q1})[1]["hits"], q)
         for q in ("e o almoço, vamos?", "Sério mesmo?", "e a sua mãe, melhorou?", "e você, tá bem?",
-                  "Você viu isso?", "Valeu, até amanhã!"):
+                  "Você viu isso?", "Valeu, até amanhã!", "e quem é você?", "Quem é?"):
             self.assertFalse(a.post("/api/recall", {"prompt": q, "anterior": q1})[1]["hits"], q)
 
     def test_marcador_de_privacidade_nao_vira_assunto(self):
@@ -1221,6 +1221,76 @@ class TestPenteFino28(unittest.TestCase):
         self.assertIn("silêncio", saida)
         self.assertIn("R$ 500", saida)
         self.assertIn("DEC-001", saida)                  # vigência/conflito também no plano B
+
+
+class TestDestinoDaPrevia(unittest.TestCase):
+    """Auditoria de 28/11 (680452b): editar o título DENTRO da prévia mudava o destino
+    (conversa nova × versão de uma existente) sem a tela avisar. Agora a prévia recalcula
+    e o servidor só grava no destino que a tela mostrou."""
+
+    BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    REGRA = "Regra: a queima do grés acima de R$ 840 exige três assinaturas."
+
+    def _api(self):
+        from sinapse.api import Api
+        a = Api(Store(), self.BASE)
+        c = {"por_titulo": True, "title": "Turno da argila", "messages": [{"role": "user", "text": self.REGRA}]}
+        _, cap = a.post("/api/capture", c)
+        it = cap["items"][0]
+        a.post("/api/approve", {"source_id": cap["source_id"], "version": 1, "item_id": it["id"],
+                                "text": it["text"], "substitui": []})
+        return a, cap["source_id"]
+
+    def test_renomear_para_titulo_existente_com_tela_velha_nao_grava(self):
+        a, sid = self._api()
+        conv = {"por_titulo": True, "title": "Caderno da fornada nova", "messages": [
+            {"role": "user", "text": self.REGRA}, {"role": "user", "text": "O forno foi desligado ao fim do turno."}]}
+        _, prev = a.post("/api/preview", conv)
+        self.assertEqual(prev["continua_versao"], 0)
+        antes = a.store.snapshot()
+        st, err = a.post("/api/capture", {**conv, "title": "Turno da argila",
+                                          "esperado_versoes": prev["continua_versao"], "esperado_fonte": None})
+        self.assertEqual(st, 400)
+        self.assertIn("destino", err["error"])
+        self.assertEqual(a.store.snapshot(), antes)     # nada gravado
+        _, prev2 = a.post("/api/preview", {**conv, "title": "Turno da argila"})   # a tela recalcula
+        self.assertEqual(prev2["continua_versao"], 1)
+        self.assertEqual([i["status"] for i in prev2["items"]], ["aprovado"])  # a herança aparece antes
+        st, cap = a.post("/api/capture", {**conv, "title": "Turno da argila",
+                                          "esperado_versoes": 1, "esperado_fonte": prev2["source_id"]})
+        self.assertEqual((st, cap["source_id"], cap["version"]), (200, sid, 2))
+
+    def test_renomear_para_titulo_novo_com_tela_velha_nao_grava(self):
+        a, sid = self._api()
+        conv = {"por_titulo": True, "title": "Turno da argila", "messages": [
+            {"role": "user", "text": self.REGRA}, {"role": "user", "text": "Obrigado!"}]}
+        _, prev = a.post("/api/preview", conv)
+        self.assertEqual(prev["continua_versao"], 1)
+        st, _ = a.post("/api/capture", {**conv, "title": "Turno separado",
+                                        "esperado_versoes": 1, "esperado_fonte": prev["source_id"]})
+        self.assertEqual(st, 400)
+        self.assertEqual(len(a.store.snapshot()["sources"]), 1)
+
+    def test_pagina_recalcula_a_previa_e_manda_o_destino_esperado(self):
+        with open(os.path.join(self.BASE, "web", "app.js"), encoding="utf-8") as fh:
+            js = fh.read()
+        self.assertIn("tit.addEventListener(\"input\", editou)", js)
+        self.assertIn("esperado_versoes: atual.continua_versao", js)
+        self.assertIn("if (assinatura() !== assinada)", js)
+        self.assertIn("if (resumoDe(p) !== antes)", js)   # só pede para conferir se o destino mudou
+
+    def test_abrir_a_nota_mostra_a_fala_de_origem(self):
+        a, _ = self._api()
+        _, r = a.post("/api/recall", {"prompt": "Quantas assinaturas na queima do grés?"})
+        self.assertTrue(r["hits"])
+        self.assertNotIn("citacao", r["hits"][0])        # a busca continua só com metadados
+        _, n = a.post("/api/note", {"id": r["hits"][0]["id"]})
+        self.assertIn("R$ 840", n["citacao"])
+        self.assertTrue(n["citacao"].startswith("Regra:"))
+
+    def test_avaliacao_exige_silencio_de_verdade_antes(self):
+        with open(os.path.join(self.BASE, "avaliacao", "avaliar.py"), encoding="utf-8") as fh:
+            self.assertIn("if not antes[q[\"texto\"]] and", fh.read())
 
 
 class TestAvaliacaoMedida(unittest.TestCase):

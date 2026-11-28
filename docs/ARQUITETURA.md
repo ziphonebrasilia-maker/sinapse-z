@@ -76,6 +76,14 @@ conversa fictícia ──► capture.Store.capture()
   pelo **título já protegido**: o mesmo título continua a mesma conversa (a prévia avisa
   *"guardar cria a versão N dela"*); título novo ganha um id **aleatório**. Nenhum id é
   calculado a partir do título bruto (que poderia conter um nome).
+- **O destino que a tela mostra é o destino gravado.** Editar o título ou uma fala dentro
+  da prévia **recalcula** a prévia: destino (conversa nova × versão N de uma já guardada),
+  título que será gravado, decisões herdadas e trechos retidos. Se a pessoa clica antes de a
+  tela refletir o texto atual, a página recalcula: se o destino, o título gravado ou as
+  decisões herdadas mudaram, mostra e pede para conferir de novo; se nada do que a tela
+  afirmava mudou, grava. E o servidor
+  confere: a captura leva o destino que a tela mostrou (`esperado_versoes`,
+  `esperado_fonte`) e, se o destino real for outro, **nada é gravado**.
 - **Prévia = gravado.** Sanitizar de novo um texto já sanitizado dá o **mesmo** texto
   (idempotência, testada sobre todas as frases da demo e da avaliação); marcadores que já vêm
   da prévia são reservados (ninguém herda o número de outra pessoa); e a 1ª passada
@@ -109,10 +117,13 @@ conversa fictícia ──► capture.Store.capture()
 - **Conflito visível na busca.** Se duas regras vigentes encontradas tratam do mesmo
   assunto (aprovadas sem declarar substituição), ambas vêm marcadas *conflita com outra
   regra vigente* — o leitor não recebe duas normas como se as duas valessem.
-- **Pergunta de continuação.** *"E qual era a cor mesmo?"* sozinha não tem assunto; se a
-  mensagem é uma continuação (e não cumprimento ou despedida), a busca usa o assunto da
-  pergunta anterior. O título da conversa não entra na busca (evita puxar regra vizinha).
+- **Pergunta de continuação.** *"E qual era a cor mesmo?"* ou *"E quantas eram mesmo?"*
+  sozinhas não têm assunto; se a mensagem é uma pergunta que retoma um atributo (e não
+  cumprimento, despedida ou pergunta sobre a pessoa, como *"e quem é você?"*), a busca usa o
+  assunto da pergunta anterior. Sem assunto nenhum, a tela orienta a dizer sobre o quê. O título da conversa não entra na busca (evita puxar regra vizinha).
 - **Busca só com metadados.** `/api/recall` devolve classe, título, data, fonte, termos e
-  `id` — **sem o corpo**. O corpo vem de `/api/note` só quando o leitor abre a nota.
+  `id` — **sem o corpo**. O corpo vem de `/api/note` só quando o leitor abre a nota, junto
+  com a **fala de origem** (já protegida) e, se houve edição, a proposta antes dela — para
+  comparar o que foi aprovado com o que foi dito.
 - **Fail-closed.** Na dúvida que o portão reconhece (resíduo, homógrafo ambíguo), retém em vez de deixar passar. A cobertura de nome
   erra para o lado de reter (over-redaction aceita; ALL-CAPS não é nome).

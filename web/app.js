@@ -163,62 +163,129 @@ function invalidarPrevia(origem) {
 }
 
 function renderPrevia(prev, payload, origem) {
-  capSanit.innerHTML =
-    `<span class="pill">infra <b>${prev.sanit.infra}</b></span>` +
-    `<span class="pill">PII <b>${prev.sanit.pii}</b></span>` +
-    `<span class="pill">nomes <b>${prev.sanit.nomes}</b></span>`;
   capItems.innerHTML = "";
   previaAberta = origem;
   const box = el("div", "previa");
   box.append(el("div", "previa-h",
     "👁 Prévia — <b>nada foi guardado ainda</b>. Este é o título e o texto já protegidos, " +
     "exatamente como serão gravados. Se algo sensível escapou, edite aqui antes de guardar."));
-  if (prev.retidos && prev.retidos.length) {
-    box.append(el("div", "held",
-      "⚠ O portão de privacidade reteve: " + esc(prev.retidos.map(r => r.onde).join(", ")) +
-      ". Corrija o trecho marcado abaixo (por exemplo, um nome que também é cidade ou " +
-      "palavra) — enquanto ele estiver assim, nada é guardado."));
-  }
+  const avisoRetido = el("div", "held hidden", "");
+  box.append(avisoRetido);
   box.append(el("div", "previa-lbl", "título da conversa (é este que será gravado)"));
   const tit = el("input", "previa-tit"); tit.type = "text"; tit.value = prev.title; tit.spellcheck = false;
   box.append(tit);
-  box.append(el("div", "meta", prev.continua_versao
-    ? `↪ Já existe uma conversa guardada com este título: guardar cria a versão ${prev.continua_versao + 1} ` +
-      `dela (o que você já aprovou ou descartou continua valendo). Para começar outra conversa, mude o título.`
-    : "Conversa nova."));
-  const retidos = new Set((prev.retidos || []).map(r => r.onde));
+  const tituloGravado = el("div", "meta hidden", "");
+  const destino = el("div", "meta destino", "");
+  box.append(tituloGravado, destino);
+  const rotulos = [];
   const campos = prev.messages.map((m, i) => {
-    const marcado = retidos.has(`turno ${i + 1}`);
-    box.append(el("div", "previa-lbl", `turno ${i + 1} · ${m.role === "user" ? "você" : "assistente"}` +
-      (marcado ? " · ⚠ retido: corrija este turno" : "")));
-    const ta = el("textarea", marcado ? "retido" : ""); ta.rows = 2; ta.value = m.text; ta.spellcheck = false;
-    box.append(ta);
+    const lbl = el("div", "previa-lbl", "");
+    rotulos.push([lbl, `turno ${i + 1} · ${m.role === "user" ? "você" : "assistente"}`]);
+    const ta = el("textarea"); ta.rows = 2; ta.value = m.text; ta.spellcheck = false;
+    box.append(lbl, ta);
     return {role: m.role, ta};
   });
-  if (retidos.has("título")) tit.classList.add("retido");
-  const props = prev.items.filter(it => it.kind === "decisao" || it.kind === "regra");
-  const pend = props.filter(it => it.status !== "aprovado" && it.status !== "descartado").length;
-  const aprov = props.filter(it => it.status === "aprovado").length;
-  const desc = props.filter(it => it.status === "descartado").length;
-  const ja = [aprov ? `${aprov} já aprovado(s)` : "", desc ? `${desc} já descartado(s)` : ""].filter(Boolean);
-  box.append(el("div", "previa-lbl", props.length
-    ? `Candidatos para sua revisão: ${pend}` + (ja.length ? ` · ${ja.join(" · ")} antes` : "")
-    : "Nenhuma decisão ou regra detectada — nada vai virar conhecimento."));
+  const contagem = el("div", "previa-lbl contagem", "");
+  box.append(contagem);
+
+  // O DESTINO (conversa nova × versão N de uma já guardada) e as decisões herdadas
+  // dependem do título e das falas FINAIS. Toda edição aqui recalcula a prévia; o
+  // clique só grava se a tela mostra o cálculo do texto atual (senão, recalcula e pede
+  // para conferir de novo). O servidor confere o mesmo destino ao gravar.
+  const tituloFinal = () => tit.value.trim() || "Conversa sem título";
+  const corpo = () => {
+    const msgs = campos.map(c => ({role: c.role, text: c.ta.value}));
+    return origem === "colada" ? {por_titulo: true, title: tituloFinal(), messages: msgs}
+                               : {source_id: payload.source_id, title: tituloFinal(), messages: msgs};
+  };
+  const assinatura = () => JSON.stringify([tituloFinal(), campos.map(c => c.ta.value)]);
+  // o que a tela AFIRMA sobre o destino: conversa nova × versão N, título gravado e
+  // decisões herdadas. Se um recálculo muda isto, a pessoa precisa ver antes de gravar.
+  const contar = p => {
+    const props = p.items.filter(it => it.kind === "decisao" || it.kind === "regra");
+    return [props.filter(it => it.status !== "aprovado" && it.status !== "descartado").length,
+            props.filter(it => it.status === "aprovado").length,
+            props.filter(it => it.status === "descartado").length, props.length];
+  };
+  const resumoDe = p => JSON.stringify([p.continua_versao, p.continua_versao ? p.source_id : null,
+                                        p.title !== tituloFinal() ? p.title : "", contar(p)]);
+  let atual = prev, assinada = assinatura(), pendente = null, relogio = null, mostrado = "";
+
+  function mostrar(p) {
+    capSanit.innerHTML =
+      `<span class="pill">infra <b>${p.sanit.infra}</b></span>` +
+      `<span class="pill">PII <b>${p.sanit.pii}</b></span>` +
+      `<span class="pill">nomes <b>${p.sanit.nomes}</b></span>`;
+    const retidos = new Set((p.retidos || []).map(r => r.onde));
+    avisoRetido.classList.toggle("hidden", !retidos.size);
+    avisoRetido.textContent = retidos.size
+      ? `⚠ O portão de privacidade reteve: ${[...retidos].join(", ")}. Corrija o trecho marcado ` +
+        "(por exemplo, um nome que também é cidade ou palavra) — enquanto ele estiver assim, nada é guardado."
+      : "";
+    tit.classList.toggle("retido", retidos.has("título"));
+    rotulos.forEach(([lbl, txt], i) => {
+      const marcado = retidos.has(`turno ${i + 1}`);
+      lbl.textContent = txt + (marcado ? " · ⚠ retido: corrija este turno" : "");
+      campos[i].ta.classList.toggle("retido", marcado);
+    });
+    const vaiGravar = p.title !== tituloFinal();
+    tituloGravado.classList.toggle("hidden", !vaiGravar);
+    tituloGravado.innerHTML = vaiGravar ? `🛡 o título será gravado assim: ${mark(p.title)}` : "";
+    destino.classList.remove("velho");
+    mostrado = resumoDe(p);
+    destino.textContent = p.continua_versao
+      ? `↪ Destino: a conversa já guardada com este título — guardar cria a versão ${p.continua_versao + 1} ` +
+        `dela, e o que você já aprovou ou descartou nela continua valendo. Para começar outra conversa, mude o título.`
+      : "↪ Destino: conversa nova (nenhuma conversa guardada tem este título).";
+    const [pend, aprov, desc, total] = contar(p);
+    const ja = [aprov ? `${aprov} já aprovado(s)` : "", desc ? `${desc} já descartado(s)` : ""].filter(Boolean);
+    contagem.textContent = total
+      ? `Candidatos para sua revisão: ${pend}` + (ja.length ? ` · ${ja.join(" · ")} nesse destino` : "")
+      : "Nenhuma decisão ou regra detectada — nada vai virar conhecimento.";
+  }
+
+  async function recalcular() {
+    clearTimeout(relogio);
+    const a = assinatura();
+    const p = await api("/api/preview", corpo());
+    if (a === assinatura()) { atual = p; assinada = a; mostrar(p); }
+    return p;
+  }
+  function editou() {
+    destino.classList.add("velho");                // continua mostrando o último destino calculado
+    clearTimeout(relogio);
+    relogio = setTimeout(() => { pendente = recalcular().catch(() => {}).finally(() => { pendente = null; }); }, 350);
+  }
+  tit.addEventListener("input", editou);
+  campos.forEach(c => c.ta.addEventListener("input", editou));
+  mostrar(prev);
+
   const row = el("div", "row");
   const ok = el("button", "primary", "Guardar na memória");
   const cancelar = el("button", "", "Cancelar");
   const st = el("div", "state no", "");
   ok.addEventListener("click", async () => {
     try {
-      const titulo = tit.value.trim() || "Conversa sem título";
+      st.textContent = "";
+      if (pendente) await pendente;
+      if (assinatura() !== assinada) {                 // o cálculo na tela é de um texto anterior
+        const antes = mostrado;
+        clearTimeout(relogio);
+        const p = await api("/api/preview", corpo());
+        atual = p; assinada = assinatura(); mostrar(p);
+        if (resumoDe(p) !== antes) {                   // o destino/herança mudou: conferir antes
+          st.textContent = "↻ A prévia mudou com o que você editou (destino, título ou decisões " +
+                           "herdadas). Confira acima e clique de novo.";
+          return;
+        }
+      }
+      const titulo = tituloFinal();
       const enviadas = campos.map(c => ({role: c.role, text: c.ta.value}));
-      // conversa colada: identificada pelo título JÁ protegido (nunca pelo texto bruto);
-      // se o título foi corrigido aqui, o formulário acompanha a correção.
-      const corpo = origem === "colada"
-        ? {por_titulo: true, title: titulo, messages: enviadas}
-        : {source_id: payload.source_id, title: titulo, messages: enviadas};
+      // o servidor só grava no destino que esta tela mostrou
+      const res = await api("/api/capture", {...corpo(), esperado_versoes: atual.continua_versao,
+                                              esperado_fonte: atual.continua_versao ? atual.source_id : null});
+      // conversa colada: se o título foi corrigido aqui, o formulário acompanha a correção
       if (origem === "colada" && titulo !== prev.title) document.getElementById("liv-tit").value = titulo;
-      const res = await api("/api/capture", corpo);
       previaAberta = null;
       renderItems(res);
       // o que você editou também passou pela proteção: se algo mudou ao gravar, mostra
@@ -233,9 +300,12 @@ function renderPrevia(prev, payload, origem) {
         mudou.forEach(([onde, txt]) => aviso.append(el("div", "meta", `${esc(onde)}: ${mark(txt)}`)));
         capItems.prepend(aviso);
       }
-    } catch (e) { st.textContent = e.message; }
+    } catch (e) {
+      st.textContent = e.message;
+      if (/destino/i.test(e.message)) recalcular().catch(() => {});   // mostra o destino de agora
+    }
   });
-  cancelar.addEventListener("click", () => { previaAberta = null; capItems.innerHTML = ""; capSanit.innerHTML = ""; });
+  cancelar.addEventListener("click", () => { clearTimeout(relogio); previaAberta = null; capItems.innerHTML = ""; capSanit.innerHTML = ""; });
   row.append(ok, cancelar);
   box.append(row, st);
   capItems.append(box);
@@ -384,7 +454,7 @@ function addMem(hits, continuacao) {
     // A resposta da busca traz SÓ metadados. O corpo é pedido ao servidor apenas
     // quando o leitor abre a nota (o HUMANO lendo — nenhum LLM recebe isto).
     const open = `<details class="note-open" data-id="${esc(h.id)}"><summary>abrir decisão · ver fonte</summary>` +
-                 `<div class="note-body">carregando…</div><div class="note-src"></div></details>`;
+                 `<div class="note-body">carregando…</div><div class="note-orig meta"></div><div class="note-src"></div></details>`;
     return `<li>[${h.classe}]${flag} <b>${esc(h.titulo)}</b> <span class="meta">(${esc(h.data)})</span> — ${esc(h.termos.join(", "))}${open}</li>`;
   }).join("");
   const cont = continuacao ? `<div class="meta">↪ continuação: usei o assunto da sua pergunta anterior</div>` : "";
@@ -395,6 +465,11 @@ function addMem(hits, continuacao) {
       try {
         const n = await api("/api/note", {id: d.dataset.id});
         d.querySelector(".note-body").textContent = n.corpo;
+        // o texto aprovado ao lado da fala (já protegida) que lhe deu origem
+        const orig = [];
+        if (n.citacao) orig.push(`fala de origem (protegida): “${esc(n.citacao)}”`);
+        if (n.proposta && n.proposta !== n.corpo) orig.push(`proposta antes da sua edição: “${esc(n.proposta)}”`);
+        d.querySelector(".note-orig").innerHTML = orig.join("<br>");
         d.querySelector(".note-src").textContent = `fonte: ${n.fonte} · ${n.data || ""}`;
         d.dataset.carregado = "1";
       } catch (e) { d.querySelector(".note-body").textContent = e.message; }
@@ -403,11 +478,13 @@ function addMem(hits, continuacao) {
   rcLog.append(box);
   scrollLog();
 }
-function addSil(motivo) {
+function addSil(motivo, msg) {
   const m = {"curto": "mensagem curta", "sem-termos-de-conteudo": "só palavras de conversa",
              "so-termos-genericos": "termos comuns demais", "sem-nota-forte": "nada forte no cofre"}[motivo] || motivo;
-  const dica = motivo === "sem-nota-forte"
+  let dica = motivo === "sem-nota-forte"
     ? " · se for outra forma de dizer, cite o assunto com as palavras da regra" : "";
+  if ((motivo === "sem-termos-de-conteudo" || motivo === "curto") && /\?\s*$/.test(msg || ""))
+    dica = " · se a pergunta continua o assunto anterior, diga sobre o quê (ex.: “quantos dias de prazo da caução?”)";
   rcLog.append(el("div", "sil", `🤫 silêncio — ${esc(m)} · nada injetado${esc(dica)}`));
   scrollLog();
 }
@@ -432,7 +509,7 @@ async function onMessage(msg) {
   try {
     const res = await api("/api/recall", {prompt: msg, anterior: ultimoAssunto});  // dispara sozinho
     addSep(res);                                           // expõe o separador tema × conversa
-    if (res.hits && res.hits.length) addMem(res.hits, res.continuacao); else addSil(res.motivo);
+    if (res.hits && res.hits.length) addMem(res.hits, res.continuacao); else addSil(res.motivo, msg);
     if (!res.continuacao && res.tema && res.tema.length >= 2) ultimoAssunto = msg;
   } catch (e) { addSil(e.message); }
 }

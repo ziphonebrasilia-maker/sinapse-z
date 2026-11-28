@@ -57,9 +57,11 @@ Abra o campo do **Recall** e digite, como numa conversa nova:
 
 > "Resumo: **guardei** a decisão protegendo nome e pagamento, **só com a minha aprovação**, e ela
 > **voltou sozinha** na hora de errar — e eu **abri a nota e a fonte** ali mesmo. Medi isso
-> em dois negócios fictícios que a demo não usa: a regra certa volta em **pelo menos 9 de cada 10**
-> perguntas, e a conversa casual fica em **silêncio em todas** — o script está no
-> repositório. É Python stdlib, **roda no seu navegador**, **sem modelo de linguagem no laço**: esta demo mostra a **memória**
+> em dois negócios fictícios que a demo não usa: nas **perguntas diretas** dos testes, com as
+> palavras da regra, a regra certa veio primeiro em **27 de 30** e em **16 de 16**; a conversa
+> casual ficou em **silêncio em todas**. Com outras palavras, ela pode não aparecer — esse
+> limite também está medido no repositório. É Python stdlib, **roda no seu navegador**,
+> **sem modelo de linguagem no laço**: esta demo mostra a **memória**
 > e a **recuperação**; no meu dia a dia um assistente recebe esse contexto, mas aqui nada
 > vai pra um LLM. Código aberto, dados fictícios. *Penso, guardo, depois existo.*"
 

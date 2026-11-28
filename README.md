@@ -38,7 +38,7 @@ turno). Na despedida, silêncio de novo.
 python3 server.py          # abre http://127.0.0.1:8770  (interface web, só memória)
 python3 server.py --state estado.json   # idem, com as aprovações sobrevivendo ao reinício
 python3 demo.py            # roda o arco completo no terminal (sem navegador)
-python3 -m unittest discover -s tests -v    # 121 testes
+python3 -m unittest discover -s tests -v    # 126 testes
 python3 avaliacao/avaliar.py               # números medidos (ver abaixo)
 ```
 
@@ -108,10 +108,14 @@ como saírem — inclusive os zeros dos limites declarados.
 | Proteção · infraestrutura | 2/2 (100%) | — |
 
 Antes das correções de 28/11 (commit `db9e685`), o conjunto reservado dava 15/16 (94%)
-nas perguntas, 5/6 nos nomes com sinal e 1/2 nos valores de regra. Medir essa linha de
-base foi o único uso dele. A lavanderia, sim, guiou correções (radicais das palavras,
-preço de tabela). As três perguntas que ela ainda erra pedem sinônimo (*úmido × seco*,
-*abandonada × esquecida*) ou têm duas regras possíveis (*tênis × máquina*).
+nas perguntas, 5/6 nos nomes com sinal e 1/2 nos valores de regra. As correções seguintes
+vieram da lavanderia e de uma revisão independente (radicais das palavras, preço de tabela,
+uma lista maior de profissões) — mas eu vi a linha de base do reservado antes de fazê-las,
+e a lista de profissões inclui *veterinário*, palavra de um caso dele. Então o reservado
+**não é mais cego**: um conjunto inédito, escrito por outra pessoa, seria a medida
+definitiva. As três perguntas que a lavanderia ainda erra pedem sinônimo (*úmido × seco*,
+*abandonada × esquecida*) ou têm duas regras possíveis (*tênis × máquina*). A proteção é
+medida frase a frase (`scrub`); a busca, pelo mesmo caminho da página, sem cliques.
 
 ---
 

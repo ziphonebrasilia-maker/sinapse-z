@@ -63,7 +63,7 @@ _STOP_SRC = (
     "resolver resolve resolvi resolvo resolvendo lembrar lembra lembro lembre lembrei "
     "garantir garante garanto mudar muda mudei mude mudar trocar troca envolver envolve "
     "conseguir consegue precisamos resolvermos tentar tenta tento ajudar ajuda "
-    "mesmo mesma mesmos mesmas"
+    "mesmo mesma mesmos mesmas quanta quantas quem cade"
 )
 
 
@@ -177,11 +177,13 @@ _ANAFORA = re.compile(r'\b(mesmo|dela|dele|delas|deles|disso|desse|dessa|nisso|i
                       r'aquela|aquele|qual era)\b')
 
 
+_PESSOAL = re.compile(r'\b(voce|voces|vc|vcs|tu|eu|mim|comigo|contigo|ce)\b')
 _INTERROGA = re.compile(r'\b(qual|quais|quanto|quantos|quanta|quantas|quando|onde|quem|como|'
                         r'o que|que horas|por que|pra quem|para quem)\b')
 # Atributos que uma pergunta de continuação costuma retomar ("e o prazo?").
 _PROPRIEDADES = ("cor valor preco prazo limite quantidade tamanho horario hora data numero "
-                 "regra tipo dias minimo maximo taxa codigo modelo marca").split()
+                 "regra tipo dias minimo maximo taxa codigo modelo marca custo custa "
+                 "endereco local lugar setor responsavel").split()
 
 
 def continuacao(prompt):
@@ -190,8 +192,8 @@ def continuacao(prompt):
     'e o almoço, vamos?', 'Sério mesmo?', 'e você, tá bem?' e 'Você viu isso?' NÃO
     herdam o assunto anterior — conversa casual continua em silêncio."""
     f = deacc(prompt or "").strip()
-    if "?" not in f or _CUMPRIMENTO.search(f):
-        return False
+    if "?" not in f or _CUMPRIMENTO.search(f) or _PESSOAL.search(f):
+        return False                                     # "e quem é você?" é conversa, não assunto
     _, proprios = separar(f)
     props = {_canon(p, _stem(p)) for p in _PROPRIEDADES}
     if any(t not in props for t in proprios):
@@ -284,8 +286,8 @@ def abrir(note_id, notes):
     """O leitor pediu para ABRIR uma nota: devolve corpo, fonte e vigência."""
     for n in notes:
         if n.get("id") == note_id:
-            return {k: n.get(k) for k in ("id", "titulo", "classe", "estado", "fonte",
-                                           "data", "corpo", "substituida_por") if k in n}
+            return {k: n.get(k) for k in ("id", "titulo", "classe", "estado", "fonte", "data",
+                                           "corpo", "substituida_por", "citacao", "proposta") if k in n}
     return None
 
 

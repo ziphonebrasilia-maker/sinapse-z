@@ -78,12 +78,14 @@ def avaliar(conjunto="desenvolvimento"):
         else:
             casual["silencio"] += 1
 
-    # "erro evitado": a mesma pergunta, antes da aprovação (sem memória) e depois
+    # "erro evitado": a mesma pergunta, antes da aprovação (sem memória) e depois.
+    # Exige lista VAZIA antes (sugestão da auditoria de 28/11).
     evitado = {"n": 0, "antes_silencio_depois_regra": 0}
     for q in casos["perguntas"]:
         evitado["n"] += 1
         depois = _ids(api, q["texto"])
-        if not any(i in id_de.values() for i in antes[q["texto"]]) and id_de[q["regra"]] in depois:
+        # silêncio de verdade antes (nenhum resultado, nem nota-semente) e a regra certa depois
+        if not antes[q["texto"]] and id_de[q["regra"]] in depois:
             evitado["antes_silencio_depois_regra"] += 1
 
     protecao = {}
