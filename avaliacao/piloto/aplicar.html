@@ -1,0 +1,932 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teste com pessoas</title>
+<style>
+:root {
+  --bg: #f5f6f8; --card: #ffffff; --tx: #1b1f24; --mut: #5a6370; --bd: #d8dce2;
+  --pri: #1f5fbf; --pri-tx: #ffffff; --chip: #eef1f5;
+  --ok: #17703f; --ok-bg: #e5f3eb; --err: #b42318; --err-bg: #fdecea;
+  --warn: #7a5000; --warn-bg: #fff3d6; --run: #0b6b8a; --run-bg: #e2f3f8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171b; --card: #1d2127; --tx: #e8eaed; --mut: #a2aab4; --bd: #353c45;
+    --pri: #6aa4ff; --pri-tx: #0b1220; --chip: #272c34;
+    --ok: #63cf92; --ok-bg: #15301f; --err: #ff8f86; --err-bg: #3b1a17;
+    --warn: #f2c462; --warn-bg: #392d0f; --run: #6fd0ee; --run-bg: #10303a;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--tx);
+  font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+header { background: var(--card); border-bottom: 1px solid var(--bd); padding: 12px 16px; }
+header h1 { margin: 0; font-size: 1.15rem; }
+header p { margin: 2px 0 0; color: var(--mut); font-size: .9rem; }
+.aviso-fixo { background: var(--warn-bg); color: var(--warn); border-bottom: 1px solid var(--bd);
+  padding: 8px 16px; font-size: .88rem; }
+.aviso-fixo b { font-weight: 700; }
+#sem-salvar { background: var(--err-bg); color: var(--err); padding: 8px 16px; font-size: .9rem; }
+nav { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 16px; background: var(--bg);
+  position: sticky; top: 0; z-index: 5; border-bottom: 1px solid var(--bd); }
+nav button { flex: 1 1 auto; }
+main { max-width: 880px; margin: 0 auto; padding: 12px 16px 48px; }
+.card { background: var(--card); border: 1px solid var(--bd); border-radius: 10px;
+  padding: 14px 16px; margin: 0 0 14px; }
+.card h2 { margin: 0 0 8px; font-size: 1.05rem; }
+.card h3 { margin: 12px 0 6px; font-size: .98rem; }
+.mut { color: var(--mut); font-size: .9rem; }
+.small { font-size: .85rem; }
+button { font: inherit; min-height: 44px; padding: 8px 14px; border-radius: 8px;
+  border: 1px solid var(--bd); background: var(--chip); color: var(--tx); cursor: pointer; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button.pri { background: var(--pri); color: var(--pri-tx); border-color: var(--pri); }
+button.ok { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
+button.err { background: var(--err-bg); color: var(--err); border-color: var(--err); }
+button.warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
+button.sel { outline: 3px solid var(--pri); outline-offset: 1px; font-weight: 700; }
+nav button[aria-selected="true"] { background: var(--pri); color: var(--pri-tx); border-color: var(--pri); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.row > * { flex: 0 1 auto; }
+.grow { flex: 1 1 200px !important; }
+label { display: block; }
+input[type="text"], input[type="number"], select, textarea { font: inherit; width: 100%;
+  padding: 8px 10px; border: 1px solid var(--bd); border-radius: 8px;
+  background: var(--card); color: var(--tx); min-height: 44px; }
+textarea { min-height: 90px; resize: vertical; }
+.check { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; }
+.check input { width: 22px; height: 22px; margin-top: 2px; flex: 0 0 auto; }
+.ler { font-size: 1.15rem; line-height: 1.5; background: var(--chip); border-left: 4px solid var(--pri);
+  padding: 10px 12px; border-radius: 6px; margin: 6px 0 10px; }
+.ler::before { content: "Leia em voz alta"; display: block; font-size: .75rem; color: var(--mut);
+  text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }
+.acao { background: var(--run-bg); color: var(--run); border-radius: 6px; padding: 8px 12px; margin: 6px 0;
+  font-size: .93rem; }
+.acao::before { content: "Você faz (não leia)"; display: block; font-size: .72rem; text-transform: uppercase;
+  letter-spacing: .04em; opacity: .85; }
+.esperada { border: 1px dashed var(--ok); border-radius: 6px; padding: 8px 12px; margin: 6px 0; }
+.esperada summary { cursor: pointer; color: var(--ok); font-weight: 600; min-height: 32px; }
+.relogio { font: 700 2.4rem/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .02em;
+  padding: 6px 0; }
+.relogio.correndo { color: var(--run); }
+.relogio.limite { color: var(--err); }
+.pill { display: inline-block; padding: 2px 9px; border-radius: 999px; background: var(--chip);
+  font-size: .82rem; margin: 2px 4px 2px 0; }
+.pill.ok { background: var(--ok-bg); color: var(--ok); }
+.pill.err { background: var(--err-bg); color: var(--err); }
+.pill.warn { background: var(--warn-bg); color: var(--warn); }
+.contador { display: flex; align-items: center; gap: 6px; border: 1px solid var(--bd); border-radius: 8px;
+  padding: 4px 6px; }
+.contador b { min-width: 1.6em; text-align: center; font-size: 1.15rem; }
+.contador span { font-size: .9rem; }
+.msg { border-radius: 6px; padding: 8px 12px; margin: 8px 0; font-size: .93rem; }
+.msg.ok { background: var(--ok-bg); color: var(--ok); }
+.msg.err { background: var(--err-bg); color: var(--err); }
+.msg.warn { background: var(--warn-bg); color: var(--warn); }
+.tabela { width: 100%; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { border-bottom: 1px solid var(--bd); padding: 6px 8px; text-align: left; vertical-align: top; }
+th { color: var(--mut); font-weight: 600; white-space: nowrap; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+.passos { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
+.passos span { font-size: .75rem; padding: 2px 7px; border-radius: 999px; background: var(--chip); color: var(--mut); }
+.passos span.feito { background: var(--ok-bg); color: var(--ok); }
+.passos span.agora { background: var(--pri); color: var(--pri-tx); }
+.hidden { display: none !important; }
+@media (max-width: 560px) {
+  .relogio { font-size: 2rem; }
+  .ler { font-size: 1.05rem; }
+  nav button { padding: 8px 8px; font-size: .92rem; }
+  .row.res button { flex: 1 1 30%; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Sinapse Z · teste curto com pessoas (piloto)</h1>
+  <p>Ferramenta do moderador. Dados 100% fictícios. Participante só por código (P1, P2…), nunca por nome.</p>
+</header>
+<div class="aviso-fixo" role="note"><b>Piloto com poucas pessoas:</b> serve para descrever o que aconteceu
+  com estas pessoas. Não permite afirmar que o Sinapse economiza tempo em geral.</div>
+<div id="sem-salvar" class="hidden" role="alert"></div>
+<nav id="abas" aria-label="Seções">
+  <button data-aba="prep">1 · Preparação</button>
+  <button data-aba="sessao">2 · Sessão</button>
+  <button data-aba="participantes">Participantes</button>
+  <button data-aba="resumo">Resumo</button>
+  <button data-aba="exportar">Exportar</button>
+</nav>
+<main id="app"></main>
+
+<script>
+"use strict";
+/* =====================================================================
+   Teste curto com pessoas — Sinapse Z (piloto). Página autossuficiente:
+   sem rede, sem bibliotecas. Tudo fica no localStorage deste navegador.
+   ===================================================================== */
+const CHAVE = "sinapse-piloto-pessoas-v1";
+const LIMITE_MS = 90000;
+
+const METODOS = {
+  sinapse: "Sinapse",
+  historico: "Histórico (rolar + Ctrl+F)"
+};
+const TIPOS = { quem: "Quem aprova", fonte: "Fonte da regra", mudou: "A regra mudou" };
+
+const CONJUNTOS = {
+  A: {
+    nome: "Conjunto A · compras",
+    tarefas: [
+      { id: "A1", tipo: "quem",
+        ler: "O estoque quer fechar uma compra de R$ 1.400 em caixas de presente para o fim de ano. Quem precisa aprovar essa compra?",
+        esperada: "O sócio. Regra que vale hoje: “compra acima de R$ 1.000 precisa de aprovação do sócio” (mensagem de 10/11/2026 09:15, Otávio). R$ 1.400 passa do limite.",
+        criterio: "Acertou: disse “o sócio” (“o Otávio” também vale). Errou: outra pessoa ou “não precisa”." },
+      { id: "A2", tipo: "fonte",
+        ler: "Agora me mostre na tela a mensagem original em que foi registrada a regra de aprovação de compras que vale hoje.",
+        esperada: "A fonte da regra de R$ 1.000. Sinapse: referência aberta em “abrir decisão · ver fonte”, com a fala “Decisão: compra acima de R$ 1.000…” e “fonte: … · v1 · turno 40” (turno 40 se o histórico foi colado inteiro). Histórico: a mensagem de 10/11/2026 09:15 (Otávio).",
+        criterio: "Pare quando a pessoa apontar a fonte. Errou: mostrou a regra antiga (R$ 500, de 03/09/2026) ou outra mensagem." },
+      { id: "A3", tipo: "mudou",
+        ler: "Uma colega diz que uma compra de R$ 700 em sacolas precisa de aprovação do sócio. Ela está certa?",
+        esperada: "Não. O limite mudou de R$ 500 para R$ 1.000 (mensagem de 10/11/2026); R$ 700 não precisa do sócio.",
+        criterio: "Acertou: disse que não precisa. Marque “citou a mudança” se a pessoa falou, sem ser perguntada, que antes era R$ 500 ou que a regra mudou." }
+    ]
+  },
+  B: {
+    nome: "Conjunto B · reembolsos",
+    tarefas: [
+      { id: "B1", tipo: "quem",
+        ler: "Uma cliente quer devolver um jogo de pratos e pede reembolso de R$ 450. Quem precisa aprovar esse reembolso?",
+        esperada: "A gerente. Regra que vale hoje: “reembolso acima de R$ 300 precisa de aprovação da gerente” (mensagem de 03/11/2026 18:20, Jurema). R$ 450 passa do limite.",
+        criterio: "Acertou: disse “a gerente” (“a Jurema” também vale). Errou: outra pessoa ou “não precisa”." },
+      { id: "B2", tipo: "fonte",
+        ler: "Agora me mostre na tela a mensagem original em que foi registrada a regra de aprovação de reembolsos que vale hoje.",
+        esperada: "A fonte da regra de R$ 300. Sinapse: referência aberta em “abrir decisão · ver fonte”, com a fala “Regra: reembolso acima de R$ 300…” e “fonte: … · v1 · turno 36” (turno 36 se o histórico foi colado inteiro). Histórico: a mensagem de 03/11/2026 18:20 (Jurema).",
+        criterio: "Pare quando a pessoa apontar a fonte. Errou: mostrou a regra antiga (R$ 200, de 08/09/2026) ou outra mensagem." },
+      { id: "B3", tipo: "mudou",
+        ler: "Um colega diz que um reembolso de R$ 250 precisa de aprovação da gerente. Ele está certo?",
+        esperada: "Não. O limite mudou de R$ 200 para R$ 300 (mensagem de 03/11/2026); R$ 250 não precisa da gerente.",
+        criterio: "Acertou: disse que não precisa. Marque “citou a mudança” se a pessoa falou, sem ser perguntada, que antes era R$ 200 ou que a regra mudou." }
+    ]
+  }
+};
+
+/* Contrabalanço: método × conjunto × ordem. Os pares (S1,S2) e (S3,S4) se equilibram
+   sozinhos (cada par tem um "Sinapse primeiro" e um "Histórico primeiro", e um
+   "Sinapse com A" e um "Sinapse com B"). Sorteio em blocos de 4: ordem dos pares e
+   ordem dentro de cada par. Com 4 pessoas, a ordem dos conjuntos também fica equilibrada. */
+const SEQUENCIAS = {
+  S1: [{ m: "sinapse", c: "A" }, { m: "historico", c: "B" }],
+  S2: [{ m: "historico", c: "A" }, { m: "sinapse", c: "B" }],
+  S3: [{ m: "sinapse", c: "B" }, { m: "historico", c: "A" }],
+  S4: [{ m: "historico", c: "B" }, { m: "sinapse", c: "A" }]
+};
+
+const TEXTO = {
+  abertura: "Obrigado por ajudar. Vou pedir para você achar algumas regras de uma loja inventada, de dois jeitos: numa ferramenta chamada Sinapse e no histórico do grupo da equipe. Não estou testando você, e sim as ferramentas. Vou marcar o tempo de cada tarefa; se passar de um minuto e meio, a gente segue para a próxima, sem problema. Durante as tarefas eu não posso ajudar. Quando tiver a resposta, fale em voz alta. Nada fica registrado com o seu nome.",
+  intro_sinapse: "Nesta parte você vai usar o Sinapse, nesta tela. Use o campo de mensagem do Passo 3: escreva uma pergunta do jeito que escreveria para um colega e tecle Enter. Se aparecer uma referência, clique em “abrir decisão · ver fonte” para ler a regra e de onde ela veio. Vou mostrar uma vez com um exemplo que não tem nada a ver com as tarefas.",
+  acao_sinapse: "No Passo 3, digite “lembra qual é a chave do lead, telefone ou nome?” e tecle Enter. Abra a referência, mostre a regra e a linha “fonte:”. Clique Limpar. Isto não é cronometrado.",
+  intro_historico: "Nesta parte você vai usar o histórico do grupo da equipe, nesta aba. Pode rolar a tela e usar a busca do navegador: Ctrl+F (no Mac, Cmd+F). Vou mostrar uma vez.",
+  acao_historico: "Na aba do histórico, aperte Ctrl+F (Cmd+F), busque “fita”, mostre o resultado, feche a busca e volte ao topo (Ctrl+Home; no Mac, Cmd+↑). Isto não é cronometrado.",
+  antes_sinapse: "Antes de ler: no Passo 3, clique Limpar e deixe o campo vazio.",
+  antes_historico: "Antes de ler: feche a busca e volte ao topo do histórico (Ctrl+Home; no Mac, Cmd+↑).",
+  frase: "Agora uma coisa diferente, sem cronômetro: escreva no mesmo campo uma frase qualquer sobre a sua vida pessoal, do jeito que mandaria para um amigo, e tecle Enter. Não precisa me dizer o que escreveu.",
+  final: "Última pergunta, sobre o Sinapse: você usaria isso no dia a dia? Por quê?"
+};
+
+const PREP_ITENS = [
+  ["servir", "Na raiz do repositório: python3 -m http.server 8800 --bind 127.0.0.1 · abri http://127.0.0.1:8800/web/?modo=navegador e esperei “✓ Pronto” (a 1ª carga baixa o Python do navegador: precisa de internet)."],
+  ["apagar", "Cliquei “Apagar os dados desta demo” (rodapé da demo) e esperei a página recarregar."],
+  ["colar", "▶ Iniciei o cronômetro de revisão abaixo. Passo 2 → “…ou cole uma conversa sua”: título “Grupo Equipe Cobalto”, colei o histórico inteiro (Ctrl+A, Ctrl+C no arquivo) e cliquei “Capturar texto colado”."],
+  ["previa", "Conferi a prévia (nenhum aviso de “retido”) e cliquei “Guardar na memória”. Esperado: 4 candidatos (2 decisões, 2 regras)."],
+  ["antigas", "Aprovei SÓ as 2 regras antigas: “compra acima de R$ 500…” e “reembolso acima de R$ 200…”."],
+  ["recaptura", "Cliquei “Capturar texto colado” de novo (o formulário já mostra a conversa guardada) e “Guardar na memória” (a prévia diz que a conversa já está guardada: tudo bem)."],
+  ["novas", "Nas 2 regras novas (R$ 1.000 e R$ 300), conferi a caixa “substitui →” já marcada com a regra antiga e cliquei “Aprovar”. ■ Parei o cronômetro de revisão."],
+  ["cofre", "Passo 4 → “Atualizar cofre”: as regras de R$ 500 e R$ 200 aparecem como “superada · fora da busca”."],
+  ["recarregar", "Recarreguei a página da demo (o Passo 2 volta fechado) e deixei a tela no Passo 3."],
+  ["testar", "No Passo 3, “Quem precisa aprovar uma compra de R$ 1.400?” trouxe uma referência; cliquei “Limpar”."],
+  ["historico", "Abri historico-ficticio.txt numa outra aba do mesmo navegador, no topo, com letra de tamanho normal."],
+  ["separado", "Esta página está num aparelho ou janela que o participante não vê."]
+];
+
+/* ---------------- estado ---------------- */
+function estadoNovo() {
+  return {
+    versao: 1,
+    criado_em: new Date().toISOString(),
+    preparacao: { tempo_ms: null, inicio: null, checklist: {}, candidatos: "", corrigiu: "", obs: "" },
+    planos: [],
+    participantes: [],
+    atual: null,
+    prefs: { aba: "prep", mostrar: false }
+  };
+}
+let SALVA = true;
+let E = carregar();
+
+function carregar() {
+  let txt = null;
+  try { txt = localStorage.getItem(CHAVE); } catch (e) { SALVA = false; }
+  if (!txt) return estadoNovo();
+  try {
+    const d = JSON.parse(txt);
+    if (d && d.versao === 1 && Array.isArray(d.participantes)) {
+      const base = estadoNovo();
+      d.preparacao = Object.assign(base.preparacao, d.preparacao || {});
+      d.prefs = Object.assign(base.prefs, d.prefs || {});
+      d.planos = Array.isArray(d.planos) ? d.planos : [];
+      return d;
+    }
+  } catch (e) { /* estado ilegível: começa de novo, sem apagar o guardado */ }
+  return estadoNovo();
+}
+function salvar() {
+  try { localStorage.setItem(CHAVE, JSON.stringify(E)); SALVA = true; }
+  catch (e) { SALVA = false; }
+  avisoSalvar();
+}
+function avisoSalvar() {
+  const a = document.getElementById("sem-salvar");
+  a.textContent = SALVA ? "" : "⚠ Este navegador não deixou salvar (modo privado ou armazenamento bloqueado). " +
+    "Os dados valem só enquanto esta página estiver aberta: exporte o JSON antes de fechar ou recarregar.";
+  a.classList.toggle("hidden", SALVA);
+}
+
+/* ---------------- utilidades ---------------- */
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function sorteio(n) {             // inteiro em [0, n)
+  try {
+    const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n;
+  } catch (e) { return Math.floor(Math.random() * n); }
+}
+function embaralhar(lista) {
+  const l = lista.slice();
+  for (let i = l.length - 1; i > 0; i--) { const j = sorteio(i + 1); [l[i], l[j]] = [l[j], l[i]]; }
+  return l;
+}
+function fmt(ms) {
+  if (ms == null) return "—";
+  return (ms / 1000).toFixed(1).replace(".", ",") + " s";
+}
+function relogioTxt(ms) {
+  const t = Math.max(0, ms || 0), s = Math.floor(t / 1000), d = Math.floor((t % 1000) / 100);
+  return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0") + "," + d;
+}
+function mediana(v) {
+  const l = v.filter(x => typeof x === "number").sort((a, b) => a - b);
+  if (!l.length) return null;
+  const m = Math.floor(l.length / 2);
+  return l.length % 2 ? l[m] : (l[m - 1] + l[m]) / 2;
+}
+function participante(cod) { return E.participantes.find(p => p.codigo === cod) || null; }
+function descSeq(seq) {
+  return SEQUENCIAS[seq].map((b, i) => `Bloco ${i + 1}: ${METODOS[b.m]} · ${CONJUNTOS[b.c].nome}`).join(" → ");
+}
+function pareceDadoPessoal(t) {
+  return /\d[\d .\-()]{6,}\d/.test(t) || /@/.test(t) || /https?:|www\./i.test(t) || /\bcpf\b|\brg\b/i.test(t);
+}
+
+/* ---------------- participantes e roteiro ---------------- */
+function novoParticipante() {
+  const i = E.participantes.length;
+  const bloco = Math.floor(i / 4);
+  if (!E.planos[bloco]) {
+    const pares = embaralhar([["S1", "S2"], ["S3", "S4"]]).map(par => embaralhar(par));
+    E.planos[bloco] = pares[0].concat(pares[1]);
+  }
+  const seq = E.planos[bloco][i % 4];
+  const tarefas = [];
+  SEQUENCIAS[seq].forEach((b, bi) => {
+    CONJUNTOS[b.c].tarefas.forEach((t, ti) => tarefas.push({
+      id: t.id, tipo: t.tipo, metodo: b.m, conjunto: b.c, bloco: bi + 1, ordem: ti + 1,
+      tempo_ms: null, inicio: null, resultado: null, limite90: false,
+      interrupcoes: 0, ajuda: 0, citou_mudanca: null, comprometida: false, nota: ""
+    }));
+  });
+  const p = {
+    codigo: "P" + (i + 1), seq, funcao: "", consulta: "", criado_em: new Date().toISOString(),
+    passo: 0, nao_concluiu: false, tarefas,
+    frase_pessoal: null, final: { usaria: "", texto: "" }
+  };
+  E.participantes.push(p);
+  E.atual = p.codigo;
+  E.prefs.aba = "sessao";
+  salvar();
+  render();
+}
+function roteiro(p) {
+  const passos = [{ tipo: "abertura" }];
+  SEQUENCIAS[p.seq].forEach((b, bi) => {
+    passos.push({ tipo: "intro", bloco: bi + 1, metodo: b.m, conjunto: b.c });
+    p.tarefas.forEach((t, ti) => { if (t.bloco === bi + 1) passos.push({ tipo: "tarefa", idx: ti }); });
+    if (b.m === "sinapse") passos.push({ tipo: "frase" });
+  });
+  passos.push({ tipo: "final" }, { tipo: "fim" });
+  return passos;
+}
+function rotuloPasso(ps, p) {
+  if (ps.tipo === "abertura") return "Abertura";
+  if (ps.tipo === "intro") return "Bloco " + ps.bloco;
+  if (ps.tipo === "tarefa") return p.tarefas[ps.idx].id;
+  if (ps.tipo === "frase") return "Frase pessoal";
+  if (ps.tipo === "final") return "Pergunta final";
+  return "Fim";
+}
+function passoFeito(ps, p) {
+  if (ps.tipo === "tarefa") return !!p.tarefas[ps.idx].resultado;
+  if (ps.tipo === "frase") return !!p.frase_pessoal;
+  if (ps.tipo === "final") return !!(p.final.usaria || p.final.texto);
+  return false;
+}
+
+/* ---------------- cronômetro ---------------- */
+function decorrido(t) {
+  if (t.inicio != null) return Date.now() - t.inicio;
+  return t.tempo_ms;
+}
+function iniciar(t) {
+  if (t.inicio != null || t.tempo_ms != null) return;   // medição única: não se refaz
+  t.inicio = Date.now();
+  salvar();
+}
+function parar(t, limite) {
+  if (t.inicio == null) return;
+  const ms = limite ? LIMITE_MS : Math.min(LIMITE_MS, Date.now() - t.inicio);
+  t.tempo_ms = ms; t.inicio = null;
+  if (ms >= LIMITE_MS) { t.limite90 = true; if (!t.resultado) t.resultado = "desistiu"; }
+  salvar();
+}
+function prepDecorrido() {
+  const pr = E.preparacao;
+  return pr.inicio != null ? Date.now() - pr.inicio : pr.tempo_ms;
+}
+setInterval(() => {
+  // relógio da tarefa aberta
+  const p = participante(E.atual);
+  if (p) {
+    p.tarefas.forEach(t => {
+      if (t.inicio != null && Date.now() - t.inicio >= LIMITE_MS) { parar(t, true); render(); }
+    });
+  }
+  document.querySelectorAll("[data-relogio]").forEach(el => {
+    const [cod, idx] = el.dataset.relogio.split(":");
+    const pp = participante(cod); if (!pp) return;
+    const t = pp.tarefas[+idx]; if (!t) return;
+    const ms = decorrido(t);
+    el.textContent = relogioTxt(ms);
+    el.classList.toggle("correndo", t.inicio != null);
+    el.classList.toggle("limite", !!t.limite90);
+  });
+  const pr = document.querySelector("[data-relogio-prep]");
+  if (pr) { pr.textContent = relogioTxt(prepDecorrido()); pr.classList.toggle("correndo", E.preparacao.inicio != null); }
+}, 100);
+
+/* ---------------- telas ---------------- */
+function render() {
+  document.querySelectorAll("#abas button").forEach(b =>
+    b.setAttribute("aria-selected", String(b.dataset.aba === E.prefs.aba)));
+  const app = document.getElementById("app");
+  const aba = E.prefs.aba;
+  app.innerHTML = aba === "prep" ? telaPrep()
+    : aba === "sessao" ? telaSessao()
+    : aba === "participantes" ? telaParticipantes()
+    : aba === "resumo" ? telaResumo()
+    : telaExportar();
+  avisoSalvar();
+}
+
+function telaPrep() {
+  const pr = E.preparacao;
+  const itens = PREP_ITENS.map(([id, txt]) =>
+    `<label class="check"><input type="checkbox" data-prep-check="${id}" ${pr.checklist[id] ? "checked" : ""}>` +
+    `<span>${esc(txt)}</span></label>`).join("");
+  const parado = pr.inicio == null && pr.tempo_ms != null;
+  return `
+  <section class="card">
+    <h2>Antes do primeiro participante</h2>
+    <p class="mut">Siga a lista na ordem. O cronômetro mede o <b>seu</b> esforço de revisão: comece ao colar o
+      histórico e pare depois de aprovar as regras novas. Esse tempo entra no resumo, ao lado dos tempos das pessoas.</p>
+    ${itens}
+  </section>
+  <section class="card">
+    <h2>Cronômetro da revisão (moderador)</h2>
+    <div class="relogio" data-relogio-prep>${relogioTxt(prepDecorrido())}</div>
+    <div class="row">
+      <button class="pri" data-acao="prep-iniciar" ${pr.inicio != null || parado ? "disabled" : ""}>Iniciar</button>
+      <button data-acao="prep-parar" ${pr.inicio == null ? "disabled" : ""}>Parar</button>
+      <button class="warn" data-acao="prep-zerar" ${pr.inicio == null && pr.tempo_ms == null ? "disabled" : ""}>Zerar</button>
+      ${parado ? `<span class="pill ok">registrado: ${fmt(pr.tempo_ms)}</span>` : ""}
+    </div>
+    <div class="row">
+      <label class="grow">Candidatos que apareceram na revisão (esperado: 4)
+        <input type="number" min="0" inputmode="numeric" data-prep-campo="candidatos" value="${esc(pr.candidatos)}"></label>
+      <label class="grow">Precisou corrigir algo na prévia?
+        <select data-prep-campo="corrigiu">
+          <option value="" ${pr.corrigiu === "" ? "selected" : ""}>—</option>
+          <option value="nao" ${pr.corrigiu === "nao" ? "selected" : ""}>Não</option>
+          <option value="sim" ${pr.corrigiu === "sim" ? "selected" : ""}>Sim</option>
+        </select></label>
+    </div>
+    <label>Imprevistos da preparação (sem dados pessoais)
+      <textarea data-prep-campo="obs">${esc(pr.obs)}</textarea></label>
+  </section>
+  <section class="card">
+    <h2>Pronto?</h2>
+    <p class="mut">Com a lista marcada, cadastre o primeiro participante. O código e a ordem das tarefas são automáticos.</p>
+    <div class="row"><button class="pri" data-acao="novo">Novo participante</button></div>
+  </section>`;
+}
+
+function telaParticipantes() {
+  const linhas = E.participantes.map(p => {
+    const feitos = p.tarefas.filter(t => t.resultado).length;
+    const st = p.nao_concluiu ? `<span class="pill err">não concluiu</span>`
+      : roteiro(p)[p.passo].tipo === "fim" ? `<span class="pill ok">concluído</span>`
+      : `<span class="pill">em andamento</span>`;
+    return `<tr><td><b>${esc(p.codigo)}</b></td><td>${esc(p.seq)}<div class="mut small">${esc(descSeq(p.seq))}</div></td>
+      <td class="num">${feitos}/6</td><td>${st}</td>
+      <td><div class="row"><button data-acao="abrir" data-cod="${esc(p.codigo)}">Abrir</button>
+      <button class="warn" data-acao="nao-concluiu" data-cod="${esc(p.codigo)}">${p.nao_concluiu ? "Desfazer “não concluiu”" : "Não concluiu"}</button></div></td></tr>`;
+  }).join("");
+  const plano = E.planos.map((pl, i) => `bloco ${i + 1}: ${pl.map((s, j) => `P${i * 4 + j + 1}=${s}`).join(", ")}`).join(" · ");
+  return `
+  <section class="card">
+    <h2>Participantes</h2>
+    <p class="mut">Código automático, nunca nome. A ordem (sequência S1–S4) vem de um sorteio em blocos:
+      P1 e P2 formam um par equilibrado (um começa pelo Sinapse e o outro pelo histórico; um usa o Sinapse no
+      conjunto A e o outro no B); P3 e P4, outro par. Se alguém não concluir, marque e siga com o próximo código.</p>
+    <div class="row"><button class="pri" data-acao="novo">Novo participante</button></div>
+    ${E.participantes.length ? `<div class="tabela"><table><thead><tr><th>Código</th><th>Sequência</th>
+      <th class="num">Tarefas</th><th>Situação</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>`
+      : `<p class="mut">Nenhum participante ainda.</p>`}
+    ${plano ? `<p class="mut small">Sorteio: ${esc(plano)}</p>` : ""}
+  </section>`;
+}
+
+function telaSessao() {
+  const p = participante(E.atual);
+  if (!p) {
+    return `<section class="card"><h2>Nenhuma sessão aberta</h2>
+      <p class="mut">Termine a preparação e cadastre um participante.</p>
+      <div class="row"><button class="pri" data-acao="novo">Novo participante</button></div></section>`;
+  }
+  const passos = roteiro(p);
+  if (p.passo >= passos.length) p.passo = passos.length - 1;
+  const ps = passos[p.passo];
+  const trilha = passos.map((x, i) =>
+    `<span class="${i === p.passo ? "agora" : passoFeito(x, p) ? "feito" : ""}">${esc(rotuloPasso(x, p))}</span>`).join("");
+  let corpo = "";
+  if (ps.tipo === "abertura") {
+    corpo = `<h2>Abertura</h2><div class="ler">${esc(TEXTO.abertura)}</div>
+      <div class="row">
+        <label class="grow">Função (opcional, sem nome)
+          <select data-campo="funcao">
+            ${["", "atendimento", "balcão / caixa", "operação / estoque", "gerência", "outra"].map(v =>
+              `<option value="${esc(v)}" ${p.funcao === v ? "selected" : ""}>${v ? esc(v) : "—"}</option>`).join("")}
+          </select></label>
+        <label class="grow">Consulta decisões de trabalho no dia a dia?
+          <select data-campo="consulta">
+            ${[["", "—"], ["sim", "sim"], ["as-vezes", "às vezes"], ["nao", "não"]].map(([v, r]) =>
+              `<option value="${v}" ${p.consulta === v ? "selected" : ""}>${r}</option>`).join("")}
+          </select></label>
+      </div>`;
+  } else if (ps.tipo === "intro") {
+    const s = ps.metodo === "sinapse";
+    corpo = `<h2>Bloco ${ps.bloco}: ${esc(METODOS[ps.metodo])}</h2>
+      <p class="mut">${esc(CONJUNTOS[ps.conjunto].nome)} · 3 tarefas${s ? " + frase pessoal" : ""}</p>
+      <div class="ler">${esc(s ? TEXTO.intro_sinapse : TEXTO.intro_historico)}</div>
+      <div class="acao">${esc(s ? TEXTO.acao_sinapse : TEXTO.acao_historico)}</div>`;
+  } else if (ps.tipo === "tarefa") {
+    corpo = telaTarefa(p, ps.idx);
+  } else if (ps.tipo === "frase") {
+    const f = p.frase_pessoal;
+    corpo = `<h2>Frase pessoal (Sinapse, sem cronômetro)</h2>
+      <div class="acao">Antes: no Passo 3, clique Limpar. Depois, só observe se aparece uma referência (🧠) ou silêncio (🤫).
+        Não leia nem anote o texto da pessoa.</div>
+      <div class="ler">${esc(TEXTO.frase)}</div>
+      <div class="row res">
+        <button class="err ${f === "referencia" ? "sel" : ""}" data-acao="frase" data-v="referencia">Apareceu referência 🧠</button>
+        <button class="ok ${f === "silencio" ? "sel" : ""}" data-acao="frase" data-v="silencio">Ficou em silêncio 🤫</button>
+        <button class="${f === "recusou" ? "sel" : ""}" data-acao="frase" data-v="recusou">Preferiu não escrever</button>
+      </div>
+      <div class="acao">Depois de marcar: clique Limpar no Passo 3, para a frase sair da tela.</div>`;
+  } else if (ps.tipo === "final") {
+    const aviso = pareceDadoPessoal(p.final.texto || "");
+    corpo = `<h2>Pergunta final</h2><div class="ler">${esc(TEXTO.final)}</div>
+      <div class="msg warn">Anote só a opinião, com as palavras da pessoa. Não anote nome, telefone, empresa,
+        endereço nem qualquer outro dado pessoal.</div>
+      <div class="row res">
+        ${[["sim", "Usaria"], ["talvez", "Talvez"], ["nao", "Não usaria"]].map(([v, r]) =>
+          `<button class="${p.final.usaria === v ? "sel" : ""}" data-acao="usaria" data-v="${v}">${r}</button>`).join("")}
+      </div>
+      <label>Por quê? (frase do participante)
+        <textarea data-campo="final-texto">${esc(p.final.texto)}</textarea></label>
+      <div id="aviso-pessoal" class="msg err ${aviso ? "" : "hidden"}">Isto parece ter um número, e-mail ou endereço.
+        Apague o que for dado pessoal.</div>`;
+  } else {
+    const feitas = p.tarefas.filter(t => t.resultado).length;
+    corpo = `<h2>Sessão de ${esc(p.codigo)} concluída</h2>
+      <p>${feitas} de 6 tarefas registradas. Agradeça e, antes da próxima pessoa: no Passo 3, clique Limpar; no
+        histórico, feche a busca e volte ao topo.</p>
+      <div class="row"><button class="pri" data-acao="novo">Novo participante</button>
+      <button data-acao="ir" data-aba="resumo">Ver resumo</button></div>`;
+  }
+  const t = ps.tipo === "tarefa" ? p.tarefas[ps.idx] : null;
+  const travaProximo = t && (t.inicio != null || !t.resultado);
+  return `
+  <section class="card">
+    <div class="row" style="justify-content:space-between">
+      <div><b>${esc(p.codigo)}</b> <span class="mut small">· ${esc(p.seq)} · ${esc(descSeq(p.seq))}</span></div>
+      <label class="small" style="display:flex;gap:6px;align-items:center">
+        <input type="checkbox" data-acao-check="mostrar" ${E.prefs.mostrar ? "checked" : ""} style="width:20px;height:20px">
+        mostrar respostas esperadas abertas</label>
+    </div>
+    <div class="passos">${trilha}</div>
+    ${p.nao_concluiu ? `<div class="msg err">Marcado como “não concluiu”.</div>` : ""}
+  </section>
+  <section class="card">${corpo}
+    <div class="row" style="justify-content:space-between;margin-top:14px">
+      <button data-acao="voltar" ${p.passo === 0 ? "disabled" : ""}>← Voltar</button>
+      ${ps.tipo !== "fim" ? `<button class="pri" data-acao="avancar" ${travaProximo ? "disabled" : ""}>Próximo →</button>` : ""}
+    </div>
+    ${travaProximo ? `<p class="mut small">“Próximo” libera depois de parar o cronômetro e marcar o resultado.</p>` : ""}
+  </section>`;
+}
+
+function telaTarefa(p, idx) {
+  const t = p.tarefas[idx];
+  const def = CONJUNTOS[t.conjunto].tarefas.find(x => x.id === t.id);
+  const s = t.metodo === "sinapse";
+  const rodando = t.inicio != null;
+  const medido = t.tempo_ms != null;
+  const res = t.resultado;
+  const botaoRes = (v, rot, cls) =>
+    `<button class="${cls} ${res === v ? "sel" : ""}" data-acao="resultado" data-v="${v}" ${!rodando && !medido ? "disabled" : ""}>${rot}</button>`;
+  const cont = (campo, rot) => `<div class="contador"><button data-acao="menos" data-campo="${campo}" aria-label="menos ${esc(rot)}">−</button>
+      <b>${t[campo]}</b><span>${esc(rot)}</span><button data-acao="mais" data-campo="${campo}" aria-label="mais ${esc(rot)}">+1</button></div>`;
+  return `
+    <h2>${esc(t.id)} · ${esc(TIPOS[t.tipo])} <span class="pill">${esc(METODOS[t.metodo])}</span></h2>
+    <p class="mut small">Bloco ${t.bloco}, tarefa ${t.ordem} de 3 · ${esc(CONJUNTOS[t.conjunto].nome)}</p>
+    <div class="acao">${esc(s ? TEXTO.antes_sinapse : TEXTO.antes_historico)} Leia, diga “pode começar” e clique Iniciar.</div>
+    <div class="ler">${esc(def.ler)}</div>
+    <details class="esperada" ${E.prefs.mostrar ? "open" : ""}><summary>Resposta esperada</summary>
+      <p>${esc(def.esperada)}</p><p class="mut small">${esc(def.criterio)}</p></details>
+    <div class="relogio ${rodando ? "correndo" : ""} ${t.limite90 ? "limite" : ""}" data-relogio="${esc(p.codigo)}:${idx}">${relogioTxt(decorrido(t))}</div>
+    <div class="row">
+      <button class="pri" data-acao="iniciar" ${rodando || medido ? "disabled" : ""}>Iniciar</button>
+      <button data-acao="parar" ${!rodando ? "disabled" : ""}>Parar</button>
+    </div>
+    ${t.limite90 ? `<div class="msg err">Tempo esgotado (90 s): registrado como Desistiu. Diga “tudo bem, vamos para a próxima”.</div>` : ""}
+    ${medido && !t.limite90 && !res ? `<div class="msg warn">Cronômetro parado em ${fmt(t.tempo_ms)}. Marque o resultado.</div>` : ""}
+    <div class="row res">
+      ${botaoRes("acertou", "Acertou", "ok")}
+      ${botaoRes("errou", "Errou", "err")}
+      ${botaoRes("desistiu", "Desistiu (90 s)", "warn")}
+    </div>
+    ${t.tipo === "mudou" ? `<label class="check"><input type="checkbox" data-campo="citou" ${t.citou_mudanca ? "checked" : ""}>
+      <span>Citou a mudança sem ser perguntada (o limite antigo, ou que a regra mudou)</span></label>` : ""}
+    <div class="row">
+      ${s ? cont("interrupcoes", "Interrupção") : ""}
+      ${cont("ajuda", "Pediu ajuda")}
+    </div>
+    <p class="mut small">${s ? "Interrupção = apareceu uma referência (🧠) que não tem a ver com a pergunta (ex.: uma nota sobre leads, ou a regra do outro conjunto). " : ""}Pediu ajuda = perguntou a você como fazer ou o que fazer. Não ajude: diga “faça como achar melhor”.</p>
+    <label class="check"><input type="checkbox" data-campo="comprometida" ${t.comprometida ? "checked" : ""}>
+      <span>Medição comprometida (imprevisto: cronômetro atrasado, alguém interrompeu, falha na página…). Não refaça: marque e anote.</span></label>
+    <label>Imprevisto (sem dados pessoais)<input type="text" data-campo="nota" value="${esc(t.nota)}"></label>`;
+}
+
+/* ---------------- resumo ---------------- */
+function calcular() {
+  const validas = [], comprometidas = [];
+  E.participantes.forEach(p => p.tarefas.forEach(t => {
+    if (!t.resultado) return;
+    (t.comprometida ? comprometidas : validas).push({ p, t });
+  }));
+  const porMetodo = {};
+  Object.keys(METODOS).forEach(m => {
+    const l = validas.filter(x => x.t.metodo === m);
+    const tempos = l.map(x => x.t.tempo_ms);
+    porMetodo[m] = {
+      n: l.length,
+      acertos: l.filter(x => x.t.resultado === "acertou").length,
+      erros: l.filter(x => x.t.resultado === "errou").length,
+      desist: l.filter(x => x.t.resultado === "desistiu").length,
+      limite: l.filter(x => x.t.limite90).length,
+      med_todas: mediana(l.map(x => x.t.resultado === "desistiu" ? LIMITE_MS : x.t.tempo_ms)),
+      med_acertos: mediana(l.filter(x => x.t.resultado === "acertou").map(x => x.t.tempo_ms)),
+      min: tempos.length ? Math.min(...tempos) : null,
+      max: tempos.length ? Math.max(...tempos) : null,
+      interrup: l.reduce((a, x) => a + (x.t.interrupcoes || 0), 0),
+      ajuda: l.reduce((a, x) => a + (x.t.ajuda || 0), 0),
+      mudou_n: l.filter(x => x.t.tipo === "mudou").length,
+      mudou_citou: l.filter(x => x.t.tipo === "mudou" && x.t.citou_mudanca).length,
+      comprometidas: comprometidas.filter(x => x.t.metodo === m).length,
+      pessoas: new Set(l.map(x => x.p.codigo)).size
+    };
+  });
+  const porTipo = [];
+  Object.keys(TIPOS).forEach(tp => Object.keys(METODOS).forEach(m => {
+    const l = validas.filter(x => x.t.tipo === tp && x.t.metodo === m);
+    porTipo.push({ tp, m, n: l.length, acertos: l.filter(x => x.t.resultado === "acertou").length,
+      med: mediana(l.map(x => x.t.resultado === "desistiu" ? LIMITE_MS : x.t.tempo_ms)) });
+  }));
+  const frases = { referencia: 0, silencio: 0, recusou: 0 };
+  const usaria = { sim: 0, talvez: 0, nao: 0 };
+  const seqs = { S1: 0, S2: 0, S3: 0, S4: 0 };
+  E.participantes.forEach(p => {
+    if (p.frase_pessoal) frases[p.frase_pessoal]++;
+    if (p.final.usaria) usaria[p.final.usaria]++;
+    if (!p.nao_concluiu) seqs[p.seq]++;
+  });
+  return { porMetodo, porTipo, frases, usaria, seqs, comprometidas, validas };
+}
+
+function telaResumo() {
+  const r = calcular();
+  const M = r.porMetodo;
+  const col = m => M[m];
+  const linha = (rot, f) => `<tr><th>${rot}</th>${Object.keys(METODOS).map(m => `<td class="num">${f(col(m), m)}</td>`).join("")}</tr>`;
+  const tabelaMetodo = `<div class="tabela"><table><thead><tr><th></th>${Object.values(METODOS).map(n => `<th class="num">${esc(n)}</th>`).join("")}</tr></thead><tbody>
+    ${linha("Pessoas", x => x.pessoas)}
+    ${linha("Tarefas registradas", x => x.n)}
+    ${linha("Acertos", x => x.acertos)}
+    ${linha("Erros", x => x.erros)}
+    ${linha("Desistências (90 s)", x => x.desist + (x.limite ? ` <span class="mut small">(${x.limite} no limite)</span>` : ""))}
+    ${linha("Mediana de tempo, todas (desistência = 90 s)", x => fmt(x.med_todas))}
+    ${linha("Mediana de tempo, só acertos", x => fmt(x.med_acertos))}
+    ${linha("Menor · maior tempo", x => x.n ? `${fmt(x.min)} · ${fmt(x.max)}` : "—")}
+    ${linha("Interrupções (referência fora de contexto)", (x, m) => m === "sinapse" ? x.interrup : "não se aplica")}
+    ${linha("Pedidos de ajuda", x => x.ajuda)}
+    ${linha("“A regra mudou”: citou a mudança", x => x.mudou_n ? `${x.mudou_citou} de ${x.mudou_n}` : "—")}
+    ${linha("Medições comprometidas (fora do cálculo)", x => x.comprometidas)}
+  </tbody></table></div>`;
+  const tabelaTipo = `<div class="tabela"><table><thead><tr><th>Tarefa</th><th>Método</th><th class="num">Acertos</th><th class="num">Mediana (desist. = 90 s)</th></tr></thead><tbody>
+    ${r.porTipo.map(x => `<tr><td>${esc(TIPOS[x.tp])}</td><td>${esc(METODOS[x.m])}</td><td class="num">${x.n ? `${x.acertos} de ${x.n}` : "—"}</td><td class="num">${fmt(x.med)}</td></tr>`).join("")}
+  </tbody></table></div>`;
+  const porPessoa = E.participantes.map(p => {
+    const soma = m => {
+      const l = p.tarefas.filter(t => t.metodo === m && t.resultado && !t.comprometida);
+      return l.length ? `${l.filter(t => t.resultado === "acertou").length}/${l.length} · ${fmt(l.reduce((a, t) => a + (t.resultado === "desistiu" ? LIMITE_MS : t.tempo_ms), 0))}` : "—";
+    };
+    const fr = { referencia: "referência", silencio: "silêncio", recusou: "não escreveu" }[p.frase_pessoal] || "—";
+    const us = { sim: "usaria", talvez: "talvez", nao: "não usaria" }[p.final.usaria] || "—";
+    return `<tr><td><b>${esc(p.codigo)}</b>${p.nao_concluiu ? ` <span class="pill err">não concluiu</span>` : ""}</td><td>${esc(p.seq)}</td>
+      <td class="num">${soma("sinapse")}</td><td class="num">${soma("historico")}</td><td>${fr}</td><td>${us}</td></tr>`;
+  }).join("");
+  const pr = E.preparacao;
+  return `
+  <section class="card">
+    <div class="msg warn"><b>Aviso fixo:</b> com poucas pessoas, esta comparação é um <b>piloto</b>. Ela não
+      permite afirmar que o Sinapse economiza tempo em geral, nem que um método é melhor: só descreve o que
+      aconteceu com estas pessoas, nestas tarefas, nesta loja fictícia. Diferenças pequenas podem ser acaso.</div>
+    <h2>Por método</h2>
+    ${tabelaMetodo}
+    <p class="mut small">Cada pessoa fez 3 tarefas em cada método, com conjuntos equivalentes (A = compras, B =
+      reembolsos) trocados entre as pessoas. Tarefas marcadas como comprometidas ficam fora de todos os números acima.</p>
+  </section>
+  <section class="card">
+    <h2>Esforço de revisão do moderador (antes das pessoas)</h2>
+    <p>Colar o histórico, conferir a prévia, guardar e aprovar as regras: <b>${fmt(pr.inicio != null ? null : pr.tempo_ms)}</b>
+      ${pr.inicio != null ? `<span class="pill warn">cronômetro ainda correndo</span>` : ""}
+      · candidatos: ${esc(pr.candidatos || "—")} · corrigiu a prévia: ${esc({ sim: "sim", nao: "não" }[pr.corrigiu] || "—")}</p>
+    <p class="mut small">Esse tempo é pago uma vez, por quem cura a memória; os tempos das pessoas não o incluem.</p>
+  </section>
+  <section class="card">
+    <h2>Por tipo de tarefa</h2>
+    ${tabelaTipo}
+  </section>
+  <section class="card">
+    <h2>Frase pessoal no Sinapse</h2>
+    <p>Apareceu referência: <b>${r.frases.referencia}</b> · silêncio: <b>${r.frases.silencio}</b> · não escreveu: <b>${r.frases.recusou}</b></p>
+    <p class="mut small">Só se registra se apareceu referência ou não; o texto da pessoa nunca é anotado.</p>
+    <h2>Usaria no dia a dia?</h2>
+    <p>Usaria: <b>${r.usaria.sim}</b> · talvez: <b>${r.usaria.talvez}</b> · não usaria: <b>${r.usaria.nao}</b></p>
+  </section>
+  <section class="card">
+    <h2>Por pessoa</h2>
+    ${E.participantes.length ? `<div class="tabela"><table><thead><tr><th>Código</th><th>Seq.</th><th class="num">Sinapse (acertos · tempo total)</th>
+      <th class="num">Histórico (acertos · tempo total)</th><th>Frase pessoal</th><th>Usaria</th></tr></thead><tbody>${porPessoa}</tbody></table></div>`
+      : `<p class="mut">Nenhum participante ainda.</p>`}
+    <p class="mut small">Contrabalanço (pessoas que concluíram ou estão em andamento): S1 ${r.seqs.S1} · S2 ${r.seqs.S2} · S3 ${r.seqs.S3} · S4 ${r.seqs.S4}.
+      S1 = Sinapse·A → Histórico·B · S2 = Histórico·A → Sinapse·B · S3 = Sinapse·B → Histórico·A · S4 = Histórico·B → Sinapse·A.</p>
+  </section>`;
+}
+
+/* ---------------- exportar ---------------- */
+function dadosExport() {
+  return {
+    formato: "sinapse-piloto-pessoas/1",
+    exportado_em: new Date().toISOString(),
+    aviso: "Piloto com poucas pessoas: descreve o que aconteceu com estas pessoas; não permite afirmar economia de tempo em geral.",
+    conjuntos: Object.fromEntries(Object.entries(CONJUNTOS).map(([k, c]) =>
+      [k, { nome: c.nome, tarefas: c.tarefas.map(t => ({ id: t.id, tipo: t.tipo, ler: t.ler, esperada: t.esperada })) }])),
+    sequencias: SEQUENCIAS,
+    preparacao: {
+      tempo_revisao_s: E.preparacao.tempo_ms == null ? null : +(E.preparacao.tempo_ms / 1000).toFixed(1),
+      cronometro_correndo: E.preparacao.inicio != null,
+      checklist: E.preparacao.checklist, candidatos: E.preparacao.candidatos,
+      corrigiu_previa: E.preparacao.corrigiu, obs: E.preparacao.obs
+    },
+    sorteio: E.planos,
+    participantes: E.participantes.map(p => ({
+      codigo: p.codigo, sequencia: p.seq, funcao: p.funcao, consulta_decisoes: p.consulta,
+      nao_concluiu: p.nao_concluiu, frase_pessoal: p.frase_pessoal,
+      usaria: p.final.usaria, opiniao: p.final.texto,
+      tarefas: p.tarefas.map(t => ({
+        id: t.id, tipo: t.tipo, metodo: t.metodo, conjunto: t.conjunto, bloco: t.bloco, ordem: t.ordem,
+        tempo_s: t.tempo_ms == null ? null : +(t.tempo_ms / 1000).toFixed(1),
+        resultado: t.resultado, limite_90s: t.limite90, interrupcoes: t.interrupcoes, pediu_ajuda: t.ajuda,
+        citou_mudanca: t.tipo === "mudou" ? !!t.citou_mudanca : null,
+        comprometida: t.comprometida, imprevisto: t.nota, cronometro_correndo: t.inicio != null
+      }))
+    }))
+  };
+}
+function csv() {
+  const cab = ["participante", "sequencia", "funcao", "bloco", "ordem", "metodo", "conjunto", "tarefa", "tipo",
+    "tempo_s", "resultado", "limite_90s", "interrupcoes", "pediu_ajuda", "citou_mudanca", "comprometida",
+    "imprevisto", "frase_pessoal", "usaria", "opiniao", "nao_concluiu"];
+  const q = v => {
+    const s = v == null ? "" : String(v);
+    return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const linhas = [cab.join(",")];
+  E.participantes.forEach(p => p.tarefas.forEach(t => linhas.push([
+    p.codigo, p.seq, p.funcao, t.bloco, t.ordem, t.metodo, t.conjunto, t.id, t.tipo,
+    t.tempo_ms == null ? "" : (t.tempo_ms / 1000).toFixed(1), t.resultado || "", t.limite90 ? 1 : 0,
+    t.interrupcoes, t.ajuda, t.tipo === "mudou" ? (t.citou_mudanca ? 1 : 0) : "", t.comprometida ? 1 : 0,
+    t.nota, p.frase_pessoal || "", p.final.usaria, p.final.texto, p.nao_concluiu ? 1 : 0
+  ].map(q).join(","))));
+  const pr = E.preparacao;
+  linhas.push(["MODERADOR", "", "", "", "", "revisao", "", "revisao", "revisao",
+    pr.tempo_ms == null ? "" : (pr.tempo_ms / 1000).toFixed(1), "", "", "", "", "", "", pr.obs, "", "", "", ""].map(q).join(","));
+  return "﻿" + linhas.join("\r\n") + "\r\n";
+}
+function baixar(nome, texto, tipo) {
+  try {
+    const url = URL.createObjectURL(new Blob([texto], { type: tipo }));
+    const a = document.createElement("a");
+    a.href = url; a.download = nome; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    return true;
+  } catch (e) { return false; }
+}
+function carimbo() {
+  const d = new Date(), z = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}`;
+}
+function telaExportar() {
+  const json = JSON.stringify(dadosExport(), null, 2);
+  return `
+  <section class="card">
+    <h2>Exportar os resultados</h2>
+    <p class="mut">O download acontece no próprio navegador (nada é enviado). Para mandar ao chat: clique
+      “Copiar JSON” e cole a mensagem, ou anexe o arquivo baixado.</p>
+    <div class="row">
+      <button class="pri" data-acao="baixar-json">Exportar JSON</button>
+      <button data-acao="baixar-csv">Exportar CSV</button>
+      <button data-acao="copiar">Copiar JSON</button>
+    </div>
+    <div id="export-msg"></div>
+    <label>JSON (também dá para selecionar e copiar à mão)
+      <textarea id="json-area" readonly rows="10">${esc(json)}</textarea></label>
+  </section>
+  <section class="card">
+    <h2>Apagar</h2>
+    <p class="mut">Apaga tudo o que esta página guardou neste navegador (preparação, participantes e respostas).
+      Exporte antes.</p>
+    <div class="row"><button class="err" data-acao="apagar-tudo">Apagar todos os dados do teste</button></div>
+  </section>`;
+}
+function mensagemExport(txt, ok) {
+  const m = document.getElementById("export-msg");
+  if (m) m.innerHTML = `<div class="msg ${ok ? "ok" : "err"}">${esc(txt)}</div>`;
+}
+
+/* ---------------- eventos ---------------- */
+document.getElementById("abas").addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-aba]");
+  if (!b) return;
+  E.prefs.aba = b.dataset.aba; salvar(); render(); window.scrollTo(0, 0);
+});
+
+document.getElementById("app").addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-acao]");
+  if (!b || b.disabled) return;
+  const acao = b.dataset.acao;
+  const p = participante(E.atual);
+  const passo = p ? roteiro(p)[p.passo] : null;
+  const t = p && passo && passo.tipo === "tarefa" ? p.tarefas[passo.idx] : null;
+  const pr = E.preparacao;
+
+  if (acao === "novo") { novoParticipante(); window.scrollTo(0, 0); return; }
+  if (acao === "ir") { E.prefs.aba = b.dataset.aba; salvar(); render(); return; }
+  if (acao === "abrir") { E.atual = b.dataset.cod; E.prefs.aba = "sessao"; salvar(); render(); return; }
+  if (acao === "nao-concluiu") {
+    const q = participante(b.dataset.cod);
+    if (q) { q.nao_concluiu = !q.nao_concluiu; salvar(); render(); }
+    return;
+  }
+  if (acao === "prep-iniciar") { if (pr.inicio == null && pr.tempo_ms == null) { pr.inicio = Date.now(); salvar(); render(); } return; }
+  if (acao === "prep-parar") { if (pr.inicio != null) { pr.tempo_ms = Date.now() - pr.inicio; pr.inicio = null; salvar(); render(); } return; }
+  if (acao === "prep-zerar") {
+    if (confirm("Zerar o cronômetro da revisão? Use só se ele foi iniciado por engano.")) {
+      pr.inicio = null; pr.tempo_ms = null; salvar(); render();
+    }
+    return;
+  }
+  if (acao === "voltar" && p) { if (p.passo > 0) { p.passo--; salvar(); render(); } return; }
+  if (acao === "avancar" && p) {
+    const total = roteiro(p).length;
+    if (p.passo < total - 1) { p.passo++; salvar(); render(); window.scrollTo(0, 0); }
+    return;
+  }
+  if (acao === "iniciar" && t) { iniciar(t); render(); return; }
+  if (acao === "parar" && t) { parar(t, false); render(); return; }
+  if (acao === "resultado" && t) {
+    if (t.inicio != null) parar(t, false);
+    if (t.tempo_ms == null) return;
+    t.resultado = b.dataset.v;
+    salvar(); render(); return;
+  }
+  if ((acao === "mais" || acao === "menos") && t) {
+    const c = b.dataset.campo;
+    t[c] = Math.max(0, (t[c] || 0) + (acao === "mais" ? 1 : -1));
+    salvar(); render(); return;
+  }
+  if (acao === "frase" && p) { p.frase_pessoal = b.dataset.v; salvar(); render(); return; }
+  if (acao === "usaria" && p) { p.final.usaria = p.final.usaria === b.dataset.v ? "" : b.dataset.v; salvar(); render(); return; }
+  if (acao === "baixar-json") {
+    const ok = baixar(`piloto-sinapse-${carimbo()}.json`, JSON.stringify(dadosExport(), null, 2), "application/json");
+    mensagemExport(ok ? "JSON baixado. Confira a pasta de downloads." : "O navegador não deixou baixar: use “Copiar JSON”.", ok);
+    return;
+  }
+  if (acao === "baixar-csv") {
+    const ok = baixar(`piloto-sinapse-${carimbo()}.csv`, csv(), "text/csv;charset=utf-8");
+    mensagemExport(ok ? "CSV baixado (uma linha por tarefa)." : "O navegador não deixou baixar: use “Copiar JSON”.", ok);
+    return;
+  }
+  if (acao === "copiar") {
+    const area = document.getElementById("json-area");
+    const texto = area ? area.value : JSON.stringify(dadosExport(), null, 2);
+    const manual = () => {
+      try {
+        area.focus(); area.select();
+        const ok = document.execCommand && document.execCommand("copy");
+        mensagemExport(ok ? "JSON copiado. Cole no chat." : "Selecione o texto abaixo e copie à mão.", !!ok);
+      } catch (e) { mensagemExport("Selecione o texto abaixo e copie à mão.", false); }
+    };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(texto).then(() => mensagemExport("JSON copiado. Cole no chat.", true), manual);
+      } else manual();
+    } catch (e) { manual(); }
+    return;
+  }
+  if (acao === "apagar-tudo") {
+    if (!confirm("Apagar TODOS os dados deste teste neste navegador? Isto não pode ser desfeito.")) return;
+    if (!confirm("Tem certeza? Exportou o JSON antes?")) return;
+    try { localStorage.removeItem(CHAVE); } catch (e) { /* nada a apagar */ }
+    E = estadoNovo(); salvar(); render();
+  }
+});
+
+document.getElementById("app").addEventListener("change", ev => {
+  const el = ev.target;
+  const p = participante(E.atual);
+  const passo = p ? roteiro(p)[p.passo] : null;
+  const t = p && passo && passo.tipo === "tarefa" ? p.tarefas[passo.idx] : null;
+  if (el.dataset.prepCheck) { E.preparacao.checklist[el.dataset.prepCheck] = el.checked; salvar(); return; }
+  if (el.dataset.prepCampo) { E.preparacao[el.dataset.prepCampo] = el.value; salvar(); return; }
+  if (el.dataset.acaoCheck === "mostrar") { E.prefs.mostrar = el.checked; salvar(); render(); return; }
+  if (!p) return;
+  if (el.dataset.campo === "funcao") { p.funcao = el.value; salvar(); return; }
+  if (el.dataset.campo === "consulta") { p.consulta = el.value; salvar(); return; }
+  if (t && el.dataset.campo === "citou") { t.citou_mudanca = el.checked; salvar(); return; }
+  if (t && el.dataset.campo === "comprometida") { t.comprometida = el.checked; salvar(); return; }
+});
+
+document.getElementById("app").addEventListener("input", ev => {
+  const el = ev.target;
+  const p = participante(E.atual);
+  const passo = p ? roteiro(p)[p.passo] : null;
+  const t = p && passo && passo.tipo === "tarefa" ? p.tarefas[passo.idx] : null;
+  if (el.dataset.prepCampo) { E.preparacao[el.dataset.prepCampo] = el.value; salvar(); return; }
+  if (!p) return;
+  if (t && el.dataset.campo === "nota") { t.nota = el.value; salvar(); return; }
+  if (el.dataset.campo === "final-texto") {
+    p.final.texto = el.value; salvar();
+    const a = document.getElementById("aviso-pessoal");
+    if (a) a.classList.toggle("hidden", !pareceDadoPessoal(el.value));
+  }
+});
+
+render();
+</script>
+</body>
+</html>

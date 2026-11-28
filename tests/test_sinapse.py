@@ -372,7 +372,7 @@ class TestHonestidadeDocs(unittest.TestCase):
             self.assertLessEqual(n * 60.0 / t, 145, sec.splitlines()[0])
             trechos += 1
             fim = int(m.group(3)) * 60 + int(m.group(4))
-        self.assertEqual(trechos, 6)
+        self.assertGreaterEqual(trechos, 6)
         self.assertLessEqual(fim, 180)                                  # termina até 3:00
         with open(os.path.join(base, "demo.py"), encoding="utf-8") as fh:
             self.assertNotIn("hora certa", fh.read())

@@ -1,88 +1,84 @@
 # Roteiro do vídeo de submissão — Sinapse Z (≤ 3 min)
 
-> **Para o Z gravar.** O regulamento do Hack Brasil pede vídeo de **até 3 minutos**. Este
-> roteiro é enxuto e gira em torno de **um** benefício concreto: *uma decisão volta na hora
-> certa e evita um erro*. O roteiro longo (`ROTEIRO-APRESENTACAO.md`) fica para ensaio/palco.
+> O regulamento do Hack Brasil pede vídeo de **até 3 minutos**, acessível sem login, com o produto
+> funcionando. Este roteiro gira em torno de **uma pergunta**: *"Posso aprovar esta compra de
+> R$ 800?"* — antes de haver regra, com a regra de R$ 500 e depois que ela muda para R$ 1.000.
+> O roteiro longo (`ROTEIRO-APRESENTACAO.md`) fica para o palco.
 >
-> **Grave a demo ONLINE** (o mesmo link que vai no painel): abra
-> `https://ziphonebrasilia-maker.github.io/sinapse-z/` e espere a barra verde "Pronto". Antes
-> de começar, clique **Apagar os dados desta demo** (rodapé) para partir do zero. Se a
-> gravação for em cortes, a decisão aprovada sobrevive a recarregar a página. Dados
-> fictícios (TecnoFácil). **Não há LLM no laço.**
+> **Grave a demo ONLINE** (o mesmo link do painel) ou a local em modo navegador. Antes de começar,
+> clique **Apagar os dados desta demo** (rodapé). Dados fictícios (TecnoFácil). **Não há modelo de
+> linguagem no laço.** Os tempos abaixo cabem em ~2 minutos com folga para ler a tela; cada trecho
+> foi escrito para no máximo ~140 palavras por minuto.
 
 ---
 
-## 0:00 – 0:15 · O problema (fala por cima da tela inicial)
+## 0:00 – 0:15 · A pergunta, sem memória (Passo 3)
 
-> "Eu decido regras da minha loja conversando com IA — e depois **esqueço**. O **Sinapse Z**
-> guarda essas decisões **protegendo o que é sensível** e **me lembra quando eu volto ao
-> assunto**. Tudo aqui é fictício."
+Digite no campo do Passo 3: `Posso aprovar esta compra de R$ 800?` → **🤫 silêncio**.
+> "Posso aprovar esta compra de R$ 800? A regra foi combinada numa conversa da semana passada, e
+> eu não lembro. A memória ainda está vazia, então o Sinapse fica em silêncio."
 
-## 0:15 – 0:50 · Guardar protegendo o sensível (Passo 1)
+## 0:15 – 0:30 · Guardar protegendo (Passo 2)
 
-1. **Sanitizar** — no campo de texto do Passo 1, apague o exemplo, cole
-   *"A gerente Marcela pediu: compra acima de R$ 500 precisa do sócio. Ontem paguei R$ 47 do frete."*
-   e clique **Sanitizar**. Deixe a tela parada 3 segundos no resultado.
-   > "**Marcela** é nome de pessoa — virou `[PESSOA]`. O **R$ 47** que eu paguei é gasto
-   > particular — virou `[VALOR]`. Mas o **R$ 500** **fica**: é o limite da regra. É decidir
-   > por **contexto** — e o que a heurística não reconhecer, eu vejo na prévia antes de guardar."
-2. No Passo 3, digite `vou aprovar uma compra de R$ 800, pode?` → **🤫 silêncio**.
-   > "Antes de eu aprovar, o sistema não sabe nada disso."
+Escolha *"política de aprovação de compras"* e clique **Capturar** → a **prévia** aparece.
+> "Eu guardo a conversa em que a regra foi decidida. Antes de gravar, vejo a prévia: o nome da
+> gerente virou um marcador, e o limite de R$ 500 fica, porque é a regra."
 
-## 0:50 – 1:15 · Conferir, guardar, aprovar (Passo 2)
+## 0:30 – 0:42 · Aprovar (Passo 2)
 
-No Passo 2, escolha *"política de aprovação de compras"* e clique **Capturar** → **prévia**.
 Clique **Guardar na memória** e depois **Aprovar** na Decisão.
-> "Eu confiro o título e as falas já protegidos — é exatamente isso que vai ser gravado. A
-> decisão foi marcada por **regra fixa**, não é IA escolhendo. Só quando **eu** aprovo ela
-> passa a valer."
+> "A decisão foi marcada por uma regra fixa, não por inteligência artificial. Ela só vira memória
+> quando eu aprovo."
 
-## 1:15 – 1:50 · Lembrar quando o assunto volta e evitar o erro (Passo 3)
+## 0:42 – 1:02 · A memória responde, com a fonte (Passo 3)
 
-Digite de novo: `vou aprovar uma compra de R$ 800, pode?`
-- A memória **dispara sozinha**: aparece a referência *"TecnoFácil — política de aprovação de
-  compras"*. Clique **▸ abrir decisão · ver fonte** e deixe a nota legível na tela.
-  > "Eu **não** cliquei em buscar. Aqui está a decisão inteira e a **fonte** — a conversa e a
-  > fala de onde ela saiu. R$ 800 é acima de R$ 500: **não** aprovo sozinho, chamo o sócio.
-  > **Esse é o erro que a memória evitou.**"
-- Digite `bom dia, tudo certo?` → **🤫 silêncio**.
-  > "E numa conversa que não fala de nenhuma regra, ele **fica quieto**."
+Digite de novo `Posso aprovar esta compra de R$ 800?` → aparece a referência; clique
+**▸ abrir decisão · ver fonte** e deixe a nota parada na tela.
+> "Agora a mesma pergunta traz a decisão, sem eu clicar em buscar: compra acima de R$ 500 precisa
+> do sócio. Eu abro a fonte: a fala original, a conversa e o turno. R$ 800 passa de R$ 500, então
+> eu chamo o sócio."
 
-## 1:50 – 2:35 · A regra muda — e a memória acompanha
+## 1:02 – 1:16 · A regra muda (Passo 2)
 
 Abra **"cole uma conversa sua"**, título `Compras — novo limite`, cole
 *"Decisão: compra acima de R$ 1.000 precisa de aprovação do sócio, substituindo o limite de
-R$ 500."* → **Capturar texto colado** → **Guardar na memória**.
-- O cartão mostra o **aviso de conflito** com a regra de R$ 500, já marcada como substituída
-  (o texto diz o que troca). Mostre a caixa marcada e clique **Aprovar**.
-  > "Mudou a regra. O sistema percebe que a nova **troca** a antiga — mas quem confirma sou eu."
-- Digite de novo `vou aprovar uma compra de R$ 800, pode?` → vem **só** a regra nova; abra.
-  > "Agora a mesma pergunta traz a regra **nova**: o sócio só entra acima de mil, e R$ 800
-  > fica abaixo desse limite. A antiga não some — vai para o histórico, ligada à nova." (Role até o **Passo 4**: a de R$ 500 aparece
-  > *superada · fora da busca*, com *substituída por*.)
+R$ 500."* → **Capturar texto colado** → **Guardar na memória** → o cartão já mostra a regra de
+R$ 500 marcada como substituída → **Aprovar**.
+> "Na semana seguinte, o limite sobe para mil reais. O sistema percebe que a regra nova troca a
+> antiga, mas quem confirma sou eu."
 
-## 2:35 – 3:00 · Fechamento
+## 1:16 – 1:32 · Mesma pergunta, resposta nova (Passos 3 e 4)
 
-**Texto na tela** (cartão fixo durante a fala, para ler sem pressa):
-*Perguntas com as palavras da regra: a certa veio em 1º em 27/30 e 16/16 · Com outras
-palavras: pode não achar · Conversa pessoal com as palavras da regra: pode trazê-la · Medido
-no repositório.*
+Digite de novo `Posso aprovar esta compra de R$ 800?` → vem **só** a regra nova; abra. Depois
+clique **Atualizar cofre** (Passo 4): a de R$ 500 aparece *superada · fora da busca*.
+> "Mesma pergunta, resposta nova: o sócio só entra acima de mil, e R$ 800 fica abaixo. A regra
+> antiga não some: vai para o histórico, ligada à nova."
 
-> "Guardei protegendo nome e pagamento, só com a minha aprovação. A regra voltou quando o
-> assunto voltou, com a fonte, e acompanhou a mudança. É busca **por palavras**: às vezes não
-> acha, às vezes traz fora de hora — está medido no repositório. Roda **no seu navegador**,
-> **sem modelo de linguagem**. *Penso, guardo, depois existo.*"
+## 1:32 – 1:38 · Sem assunto, silêncio (Passo 3)
+
+Digite `valeu, até amanhã!` → **🤫 silêncio**.
+> "E numa conversa sem assunto de regra, ele fica quieto."
+
+## 1:38 – 2:00 · Fechamento
+
+**Texto na tela** (cartão fixo durante a fala, para ler sem pressa): o que o Sinapse faz, os
+números medidos no repositório e os dois limites (outras palavras pode não achar; conversa
+pessoal com as palavras da regra pode trazê-la).
+> "Guardei protegendo nome e pagamento, só com a minha aprovação. A regra voltou quando o assunto
+> voltou, com a fonte, e acompanhou a mudança. É busca por palavras: às vezes não acha, às vezes
+> traz fora de hora. Está medido no repositório. Penso, guardo, depois existo."
 
 ---
 
 ## Observações de gravação
 
+- **Corte pronto para revisar:** a captura da página com legenda de cada passo, a narração em voz
+  sintética e uma versão sem voz com o texto cronometrado, para gravar com a própria voz.
 - **Seja preciso sobre o LLM:** nunca diga que a IA "responde" na demo — ela **para na
-  recuperação** (metadados + abrir a nota). Prometer mais do que a demo mostra tira credibilidade.
-- Se cortar a gravação, a decisão aprovada continua salva no navegador entre os trechos.
-- Diga no vídeo, uma vez: *"tudo isso roda no seu navegador — o que você digita não sai do computador"*.
-- Tenha o **plano B** pronto: `python3 demo.py` roda o arco no terminal, caso o navegador falhe.
-- **Ritmo:** cada trecho foi escrito para no máximo ~140 palavras por minuto; se a fala
-  apertar, corte palavras, não acelere — o espectador precisa ler o valor, a fonte e a troca.
+  recuperação** (metadados + abrir a nota).
+- **Ritmo:** se a fala apertar, corte palavras, não acelere — o espectador precisa ler o valor, a
+  fonte e a troca.
+- **Resultado do teste com pessoas:** só entra no vídeo se o teste for feito e os dados
+  sustentarem a frase; sem comparação válida, não se fala em economia de tempo.
 - O regulamento exige vídeo de **no máximo 3:00**: confira a duração do arquivo final antes de
   enviar (nada garante corte automático) e deixe o link acessível **sem login**.
