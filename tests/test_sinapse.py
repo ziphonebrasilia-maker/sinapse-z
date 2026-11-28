@@ -1606,6 +1606,7 @@ class TestPenteFinoIndependente(unittest.TestCase):
         self.assertIn("agora mostra a conversa como foi guardada (já protegida)", js)   # continuação parte do gravado
         self.assertIn("livTxt.after(nota)", js)                             # junto do formulário, fora dos cartões
         self.assertIn("foi substituída depois desta busca", js)             # achado antigo aberto
+        self.assertIn("substituída por: ${sucessora(n.substituida_por)}", js)  # cofre: o texto da que vale
         inval = js[js.index("function invalidarPrevia"):js.index("function renderPrevia")]
         self.assertIn("fecharPrevia();", inval)                             # sem recálculo órfão
         self.assertIn("if (!fechada && a === assinatura())", js)

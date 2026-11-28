@@ -829,6 +829,12 @@ const vaultList = document.getElementById("vault-list");
 async function loadVault() {
   try {
     const d = await api("/api/vault");
+    const porId = new Map((d.notas || []).map(n => [n.id, n]));
+    // "substituída por": o TEXTO da regra que vale agora (o id técnico fica entre parênteses)
+    const sucessora = id => {
+      const n = porId.get(id);
+      return n ? `“${esc(n.corpo)}” <span class="meta">(${esc(n.fonte)})</span>` : esc(id);
+    };
     vaultList.innerHTML = (d.notas || []).map(n => {
       const cand = n.classe === "CANDIDATO";
       const sup = n.classe === "SUPERADA";
@@ -837,7 +843,7 @@ async function loadVault() {
         `<span class="st ${cand || sup ? "cand" : ""}">${esc(st)}</span></div>` +
         `<div class="meta">${esc(n.titulo)}</div>` +
         `<div class="body">${esc(n.corpo)}</div>` +
-        (sup ? `<div class="meta">substituída por: ${esc(n.substituida_por)}</div>` : "") +
+        (sup ? `<div class="meta">substituída por: ${sucessora(n.substituida_por)}</div>` : "") +
         `<div class="meta">fonte: ${esc(n.fonte)} · ${esc(n.data)}</div></div>`;
     }).join("");
   } catch (e) { vaultList.innerHTML = `<span class="held">${esc(e.message)}</span>`; }
