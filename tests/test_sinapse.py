@@ -355,6 +355,28 @@ class TestPersistencia(unittest.TestCase):
 class TestHonestidadeDocs(unittest.TestCase):
     """Rótulos e contagens honestos."""
 
+    def test_roteiro_do_video_cabe_no_tempo_sem_correr(self):
+        # auditoria 3d699df: o fechamento tinha 89 palavras em 25 s (~214 por minuto)
+        base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(base, "docs", "ROTEIRO-VIDEO-3MIN.md"), encoding="utf-8") as fh:
+            roteiro = fh.read()
+        trechos = 0
+        for sec in re.split(r"^## ", roteiro, flags=re.M)[1:]:
+            m = re.match(r"(\d+):(\d+)\s*–\s*(\d+):(\d+)", sec)
+            if not m:
+                continue
+            t = (int(m.group(3)) * 60 + int(m.group(4))) - (int(m.group(1)) * 60 + int(m.group(2)))
+            fala = " ".join(re.sub(r"^\s*>\s?", "", l) for l in sec.splitlines() if re.match(r"^\s*>", l))
+            fala = re.sub(r"\([^)]*\)", "", fala)
+            n = len(re.findall(r"[\wÀ-ÿ$.,]+", re.sub(r"[*`\"“”]", "", fala)))
+            self.assertLessEqual(n * 60.0 / t, 145, sec.splitlines()[0])
+            trechos += 1
+            fim = int(m.group(3)) * 60 + int(m.group(4))
+        self.assertEqual(trechos, 6)
+        self.assertLessEqual(fim, 180)                                  # termina até 3:00
+        with open(os.path.join(base, "demo.py"), encoding="utf-8") as fh:
+            self.assertNotIn("hora certa", fh.read())
+
     def test_material_publico_nao_promete_silencio_absoluto(self):
         # auditoria 1f8fb88: "só quando há tema real" e "e só nela" excediam o que a demo entrega
         # (4 de 8 conversas pessoais montadas com as palavras das regras trouxeram referência)

@@ -30,8 +30,8 @@ conversa ainda espera a sua decisão. Antes disso, uma prévia mostrou o texto j
 aprovar: silêncio. Depois: a referência da decisão, que se abre com a fonte (conversa,
 versão, turno). Na despedida, silêncio de novo. A busca é **por palavras**: uma conversa
 pessoal que repete as palavras de uma regra (*no meu videogame, a compra de uma ilha depende
-da aprovação do sócio*) também traz a referência — só o título; o conteúdo abre se você
-clicar.
+da aprovação do sócio*) também traz a referência, com metadados (título, classe, data e as
+palavras em comum); o conteúdo só abre se você clicar.
 
 ![Memória por mensagem: silêncio antes de aprovar, a decisão volta depois, silêncio na despedida](docs/img/tela-recall.png)
 
@@ -41,7 +41,7 @@ clicar.
 python3 server.py          # abre http://127.0.0.1:8770  (interface web, só memória)
 python3 server.py --state estado.json   # idem, com as aprovações sobrevivendo ao reinício
 python3 demo.py            # roda o arco completo no terminal (sem navegador)
-python3 -m unittest discover -s tests -v    # 157 testes
+python3 -m unittest discover -s tests -v    # 158 testes
 python3 avaliacao/avaliar.py               # números medidos (ver abaixo)
 ```
 

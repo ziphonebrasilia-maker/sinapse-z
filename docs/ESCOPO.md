@@ -21,7 +21,9 @@
   conectado** recebendo esse contexto nem gerando resposta nova nesta demo. O autoplay do
   painel 3 é uma **sequência fictícia** de demonstração, não prova de hook instalado nas
   ferramentas reais.
-- Não abre conexão externa, não instala hook, não grava fora da própria pasta.
+- O motor e o servidor local não abrem conexão externa, não instalam hook e não gravam fora
+  da própria pasta. A página, na primeira carga, baixa só o Python do navegador (Pyodide) do
+  CDN; o que você digita não vai em nenhum pedido.
 - Não contém nenhum dado pessoal real, nenhuma credencial, nenhum mapa de pseudônimo real.
 - Não é o sistema de produção do autor — é a versão aberta e fictícia do mesmo motor.
 

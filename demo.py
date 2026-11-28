@@ -65,7 +65,7 @@ def main():
     for it in seg["items"]:
         print(f"  · {it['kind']} — sem botão de aprovar (ideia/pendência não viram regra)")
 
-    linha("4) RECALL ATIVO — a decisão volta na hora certa; conversa casual cala")
+    linha("4) RECALL ATIVO — a decisão volta quando o assunto volta; estas frases casuais calam\n   (busca por palavras: uma frase pessoal com as palavras da regra também pode trazê-la)")
     r = recall(api, q)
     if r["hits"]:
         _, n = api.post("/api/note", {"id": r["hits"][0]["id"]})

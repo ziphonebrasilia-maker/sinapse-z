@@ -14,10 +14,9 @@
 
 ## 0:00 – 0:15 · O problema (fala por cima da tela inicial)
 
-> "Eu decido coisas o dia inteiro conversando com IA sobre a minha loja. Semana passada
-> decidi uma regra de compra — e na semana seguinte **esqueci**. O **Sinapse Z** guarda essas
-> decisões **protegendo o que é sensível** e **me lembra quando eu volto ao assunto**. Tudo
-> aqui é fictício."
+> "Eu decido regras da minha loja conversando com IA — e depois **esqueço**. O **Sinapse Z**
+> guarda essas decisões **protegendo o que é sensível** e **me lembra quando eu volto ao
+> assunto**. Tudo aqui é fictício."
 
 ## 0:15 – 0:50 · Guardar protegendo o sensível (Passo 1)
 
@@ -64,12 +63,15 @@ R$ 500."* → **Capturar texto colado** → **Guardar na memória**.
 
 ## 2:35 – 3:00 · Fechamento
 
-> "Guardei protegendo nome e pagamento, só com a minha aprovação; ela voltou sozinha quando o
-> assunto voltou, com a fonte, e acompanhou a mudança. Nas **perguntas diretas** dos testes, com
-> as palavras da regra, a regra certa veio primeiro em **27 de 30** e em **16 de 16**. A busca é
-> por palavras: com outras palavras, ela pode não aparecer, e uma conversa pessoal com as mesmas
-> palavras pode trazê-la — está medido no repositório. Roda **no seu navegador**, **sem modelo
-> de linguagem no laço**. *Penso, guardo, depois existo.*"
+**Texto na tela** (cartão fixo durante a fala, para ler sem pressa):
+*Perguntas com as palavras da regra: a certa veio em 1º em 27/30 e 16/16 · Com outras
+palavras: pode não achar · Conversa pessoal com as palavras da regra: pode trazê-la · Medido
+no repositório.*
+
+> "Guardei protegendo nome e pagamento, só com a minha aprovação. A regra voltou quando o
+> assunto voltou, com a fonte, e acompanhou a mudança. É busca **por palavras**: às vezes não
+> acha, às vezes traz fora de hora — está medido no repositório. Roda **no seu navegador**,
+> **sem modelo de linguagem**. *Penso, guardo, depois existo.*"
 
 ---
 
@@ -80,5 +82,7 @@ R$ 500."* → **Capturar texto colado** → **Guardar na memória**.
 - Se cortar a gravação, a decisão aprovada continua salva no navegador entre os trechos.
 - Diga no vídeo, uma vez: *"tudo isso roda no seu navegador — o que você digita não sai do computador"*.
 - Tenha o **plano B** pronto: `python3 demo.py` roda o arco no terminal, caso o navegador falhe.
+- **Ritmo:** cada trecho foi escrito para no máximo ~140 palavras por minuto; se a fala
+  apertar, corte palavras, não acelere — o espectador precisa ler o valor, a fonte e a troca.
 - O regulamento exige vídeo de **no máximo 3:00**: confira a duração do arquivo final antes de
   enviar (nada garante corte automático) e deixe o link acessível **sem login**.
