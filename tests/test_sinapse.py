@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Testes da demo Sinapse Z (stdlib unittest). Rode:  python3 -m unittest -v"""
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -196,7 +197,7 @@ class TestNomesEHelabels(unittest.TestCase):
 
 
 class TestCoberturaNome(unittest.TestCase):
-    """Revisão do júri, ponto 1: nome FORA do elenco, por sinal forte."""
+    """Nome FORA do elenco, redigido por sinal forte de pessoa."""
 
     def test_nome_desconhecido_com_papel_antes(self):
         out, info = S.scrub("A gerente Mariana aprovou o desconto.")
@@ -236,7 +237,7 @@ class TestCoberturaNome(unittest.TestCase):
 
 
 class TestValorEmRegra(unittest.TestCase):
-    """Revisão do júri, ponto 2: valor de política ≠ pagamento."""
+    """Valor de política (limite da regra) ≠ pagamento particular."""
 
     def test_valor_em_politica_preserva(self):
         out, info = S.scrub("Decisão: compra acima de R$ 500 precisa de aprovação do sócio.")
@@ -259,7 +260,7 @@ class TestValorEmRegra(unittest.TestCase):
 
 
 class TestRecallRobusto(unittest.TestCase):
-    """Revisão do júri, pontos 3 e 4: fora do roteiro e base pequena."""
+    """Recuperação fora do roteiro e em base pequena."""
 
     @classmethod
     def setUpClass(cls):
@@ -297,25 +298,29 @@ class TestRecallRobusto(unittest.TestCase):
         for it in r["items"]:
             if it["kind"] in ("decisao", "regra"):
                 st.review(r["source_id"], r["version"], it["id"], it["text"])
-        res = recall.consultar("vou aprovar uma compra de R$ 800, pode?", self.notes + st.notes())
+        acervo = self.notes + st.notes()
+        res = recall.consultar("vou aprovar uma compra de R$ 800, pode?", acervo)
         self.assertTrue(res["hits"])
-        self.assertIn("R$ 500", res["hits"][0]["corpo"])     # valor preservado chega na recuperação
+        nota = recall.abrir(res["hits"][0]["id"], acervo)
+        self.assertIn("R$ 500", nota["corpo"])               # valor preservado chega na recuperação
 
 
 class TestAbrirNota(unittest.TestCase):
-    """Revisão do júri, ponto 4: abrir a decisão e a fonte (sem LLM)."""
+    """Abrir a decisão e a fonte sob demanda (sem LLM)."""
 
     @classmethod
     def setUpClass(cls):
         base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         cls.notes = vault.carregar(os.path.join(base, "vault_demo"))
 
-    def test_hit_traz_corpo_e_fonte(self):
+    def test_hit_so_metadados_e_abrir_traz_corpo(self):
         r = recall.consultar("qual a chave do lead?", self.notes)
         self.assertTrue(r["hits"])
         h = r["hits"][0]
-        self.assertTrue(h.get("corpo"))                        # dá pra abrir a nota
-        self.assertTrue(h.get("fonte"))
+        self.assertNotIn("corpo", h)                           # a busca NÃO transporta o corpo
+        self.assertTrue(h.get("id") and h.get("fonte"))
+        nota = recall.abrir(h["id"], self.notes)               # só ao abrir
+        self.assertIn("telefone", nota["corpo"])
 
     def test_bloco_do_agente_nao_traz_corpo(self):
         r = recall.consultar("como funciona a privacidade e o homógrafo?", self.notes)
@@ -328,7 +333,7 @@ class TestAbrirNota(unittest.TestCase):
 
 
 class TestPersistencia(unittest.TestCase):
-    """Revisão do júri, ponto 5: memória sobrevive ao reinício."""
+    """Memória sobrevive ao reinício (--state)."""
 
     def test_sobrevive_reinicio(self):
         p = os.path.join(tempfile.mkdtemp(), "state.json")
@@ -347,7 +352,7 @@ class TestPersistencia(unittest.TestCase):
 
 
 class TestHonestidadeDocs(unittest.TestCase):
-    """Revisão do júri, ponto 6: rótulos honestos."""
+    """Rótulos e contagens honestos."""
 
     def _read(self, rel):
         base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -371,38 +376,38 @@ class TestHonestidadeDocs(unittest.TestCase):
         self.assertEqual(int(m.group(1)), n_real, "contagem do README ≠ suíte real")
 
 
-class TestAstra(unittest.TestCase):
-    """Rodada independente do Astra — bugs reproduzíveis."""
+class TestCidadeNomeValorContinuidade(unittest.TestCase):
+    """Cidade em aposição, nome por construção, valor entre frases, continuidade."""
 
-    def test_j02_cidade_nao_vira_pessoa_em_aposicao(self):
+    def test_cidade_nao_vira_pessoa_em_aposicao(self):
         # "Em Vitória, a gerente Cássia" — a aposição é da Cássia, não da cidade
         out, info = S.scrub("Em Vitória, a gerente Cássia revisa. A Vitória aprova o envio.")
         self.assertEqual(out.count("Vitória"), 1)             # a cidade (1ª) permanece
         self.assertGreaterEqual(info["nomes"], 2)             # Cássia + a pessoa "Vitória"
 
-    def test_j02_controle_cidade_isolada(self):
+    def test_controle_cidade_isolada(self):
         out, info = S.scrub("A oficina fica em Vitória desde março.")
         self.assertIn("Vitória", out)
         self.assertEqual(info["nomes"], 0)
 
-    def test_j04_nome_apresentado_por_construcao(self):
+    def test_nome_apresentado_por_construcao(self):
         out, info = S.scrub("A cliente se chama Dalva. O contato é dalva@example.invalid.")
         self.assertNotIn("Dalva", out)                        # "se chama X" → nome
         self.assertIn("[EMAIL#1]", out)
 
-    def test_c02_valor_nao_vaza_entre_frases(self):
+    def test_valor_nao_vaza_entre_frases(self):
         # "Limite" não pode preservar o pagamento da frase SEGUINTE
         out, _ = S.scrub("Limite: R$ 760. Paguei R$ 83.")
         self.assertIn("R$ 760", out)                          # constante da regra fica
         self.assertNotIn("R$ 83", out)                        # pagamento avulso redige
         self.assertIn("[VALOR#1]", out)
 
-    def test_j03_duas_frases_separa_limite_de_pagamento(self):
+    def test_duas_frases_separa_limite_de_pagamento(self):
         out, _ = S.scrub("Regra: acima de R$ 760,00 confira o lacre. Ontem paguei R$ 83,40 pelo frete.")
         self.assertIn("R$ 760,00", out)
         self.assertNotIn("83,40", out)
 
-    def test_c03_regra_persiste_ao_continuar_conversa(self):
+    def test_regra_persiste_ao_continuar_conversa(self):
         st = Store()
         regra = "Regra: toda flauta exige lacre violeta antes do despacho."
         r1 = st.capture({"source_id": "atelier", "title": "Ateliê",
@@ -417,7 +422,7 @@ class TestAstra(unittest.TestCase):
         self.assertEqual(r2["version"], 2)
         self.assertEqual(len(st.notes()), 1)                  # a regra NÃO some (uma única vez)
 
-    def test_c03_sem_dupla_contagem_apos_reaprovar(self):
+    def test_sem_dupla_contagem_apos_reaprovar(self):
         st = Store()
         regra = "Regra: usar lacre violeta."
         r1 = st.capture({"source_id": "s", "title": "t", "messages": [{"role": "user", "text": regra}]})
@@ -426,6 +431,281 @@ class TestAstra(unittest.TestCase):
                          "messages": [{"role": "user", "text": regra}, {"role": "user", "text": "Valeu."}]})
         st.review(r2["source_id"], r2["version"], r2["items"][0]["id"], "usar lacre violeta")
         self.assertEqual(len(st.notes()), 1)                  # dedupe: mesma regra, uma nota
+
+
+class TestNomeCompletoEValorNoPeriodo(unittest.TestCase):
+    """Nome inteiro (com sobrenome), cargo composto, apresentação explícita, e
+    pagamento no mesmo período da regra — inclusive no que é GRAVADO na captura."""
+
+    def test_nome_com_sobrenome_some_inteiro(self):
+        out, _ = S.scrub("Fale com a gerente Celina Figueiral pelo x@example.invalid.")
+        self.assertNotIn("Celina", out)
+        self.assertNotIn("Figueiral", out)                    # sobrenome não fica exposto
+
+    def test_nome_com_particula(self):
+        out, _ = S.scrub("A atendente Maria da Silva confirmou.")
+        self.assertNotIn("Maria", out)
+        self.assertNotIn("Silva", out)
+
+    def test_cargo_composto_e_cidade_preservada(self):
+        out, _ = S.scrub("Em Vitória, a gerente de palco Mirela conferiu os lacres.")
+        self.assertNotIn("Mirela", out)                       # "gerente DE PALCO" ainda é papel
+        self.assertIn("Em Vitória", out)                      # a cidade fica
+
+    def test_nome_completo_declarado(self):
+        out, _ = S.scrub("O nome completo da cliente é Melina Salgueiral.")
+        self.assertNotIn("Melina", out)
+        self.assertNotIn("Salgueiral", out)
+
+    def test_rotulo_nome(self):
+        out, _ = S.scrub("Nome: Dalva Ferraz")
+        self.assertNotIn("Dalva", out)
+        self.assertNotIn("Ferraz", out)
+
+    def test_endereco_some_e_fato_operacional_fica(self):
+        out, _ = S.scrub("A coleta ocorrerá na Rua das Argilas, 47, sala 9. O forno usa a curva violeta.")
+        self.assertNotIn("Argilas", out)
+        self.assertNotIn("sala 9", out)
+        self.assertIn("[ENDERECO#1]", out)
+        self.assertIn("curva violeta", out)                    # o fato operacional permanece
+
+    def test_cep(self):
+        out, _ = S.scrub("Entregar no CEP 70040-010 até sexta.")
+        self.assertNotIn("70040-010", out)
+
+    def test_pseudonimos_consistentes_entre_turnos(self):
+        st = Store()
+        r = st.capture({"source_id": "turnos", "title": "Passagem", "messages": [
+            {"role": "user", "text": "A gerente Mirela separou o lote de argila."},
+            {"role": "user", "text": "A gerente Janira enviou o forno para inspeção."},
+            {"role": "user", "text": "A gerente Mirela recebeu o lote devolvido."}]})
+        msgs = [m["text"] for m in st.snapshot()["sources"][r["source_id"]]["versions"][-1]["messages"]]
+        m1 = re.search(r"\[PESSOA#\d+\]", msgs[0]).group(0)
+        m2 = re.search(r"\[PESSOA#\d+\]", msgs[1]).group(0)
+        m3 = re.search(r"\[PESSOA#\d+\]", msgs[2]).group(0)
+        self.assertEqual(m1, m3)                                # mesma pessoa, mesmo marcador
+        self.assertNotEqual(m1, m2)                             # pessoas diferentes, marcadores diferentes
+        self.assertNotIn("Mirela", " ".join(msgs))
+
+    def test_aprovacao_com_nome_novo_nao_colide_com_marcador(self):
+        out, _ = S.scrub("A [PESSOA#1] e a gerente Odete revisam juntas.")
+        self.assertIn("[PESSOA#1]", out)
+        self.assertIn("[PESSOA#2]", out)                        # o nome novo não reusa o #1
+
+    def test_verbo_de_acao_de_trabalho_e_sinal_de_pessoa(self):
+        out, _ = S.scrub("Renata revisou o lote de argila.")
+        self.assertNotIn("Renata", out)
+
+    def test_controle_cidade_apos_papel_e_preposicao(self):
+        out, info = S.scrub("O gerente foi para Brasília ontem.")
+        self.assertIn("Brasília", out)                        # lugar, não pessoa
+        self.assertEqual(info["nomes"], 0)
+
+    def test_pagamento_apos_virgula_e_mas(self):
+        out, _ = S.scrub("Limite: R$ 920, mas paguei R$ 47 pelo transporte.")
+        self.assertIn("R$ 920", out)
+        self.assertNotIn("R$ 47", out)
+
+    def test_pagamento_no_mesmo_periodo_da_regra(self):
+        out, _ = S.scrub("Regra: Para seguros acima de R$ 840 peça vistoria, mas ontem paguei R$ 93 por um conserto.")
+        self.assertIn("R$ 840", out)
+        self.assertNotIn("R$ 93", out)
+
+    def test_faixa_de_valores_de_politica(self):
+        out, _ = S.scrub("Compra acima de R$ 500 e abaixo de R$ 2.000 vai ao sócio.")
+        self.assertIn("R$ 500", out)
+        self.assertIn("R$ 2.000", out)
+
+    def test_resanitizar_e_idempotente(self):
+        for t in ["Em Vitória, a gerente Cássia revisa. A Vitória aprova o envio.",
+                  "Em Vitória, a gerente de palco Mirela conferiu os lacres.",
+                  "Fale com a gerente Celina Figueiral pelo x@example.invalid."]:
+            a, _ = S.scrub(t)
+            self.assertEqual(S.scrub(a)[0], a, t)             # aprovar sem editar não muda o texto
+
+    def test_aprovar_sem_editar_preserva_a_cidade(self):
+        st = Store()
+        r = st.capture({"source_id": "j", "title": "t", "messages": [{"role": "user",
+                        "text": "Regra: Em Vitória, a gerente Cássia revisa o envio."}]})
+        it = r["items"][0]
+        st.review(r["source_id"], r["version"], it["id"], it["text"])   # o texto como veio
+        corpo = st.notes()[0]["corpo"]
+        self.assertIn("Em Vitória", corpo)                    # o destino não some na aprovação
+        self.assertNotIn("Cássia", corpo)
+
+    def test_arquivo_logo_apos_captura_nao_tem_nome_nem_pagamento(self):
+        p = os.path.join(tempfile.mkdtemp(), "estado.json")
+        st = Store(p)
+        st.capture({"source_id": "k", "title": "Oficina", "messages": [
+            {"role": "user", "text": "Regra: O nome completo da cliente é Melina Salgueiral."},
+            {"role": "user", "text": "Regra: Limite: R$ 920, mas paguei R$ 47 pelo transporte."},
+            {"role": "user", "text": "Fale com a gerente Celina Figueiral."}]})
+        with open(p, encoding="utf-8") as fh:
+            disco = fh.read()                                 # ANTES de qualquer aprovação
+        for proibido in ("Melina", "Salgueiral", "Celina", "Figueiral", "R$ 47"):
+            self.assertNotIn(proibido, disco)
+        self.assertIn("R$ 920", disco)                        # o limite segue legível
+
+
+class TestPropostaEVigencia(unittest.TestCase):
+    """Decisão em fala natural vira proposta; regra substituída sai da busca."""
+
+    V1 = "Devolução de figurinos: a regra é devolver a caução em até quatro dias úteis após a vistoria."
+    V2 = "Devolução de figurinos: a regra é fotografar a costura antes de guardar a peça."
+    V3 = ("Mudou a regra da caução dos figurinos: agora a oficina devolve a caução em até dois "
+          "dias úteis após a vistoria, substituindo o prazo de quatro dias úteis.")
+    V4 = "Para figurinos, a regra é devolver a caução em sete dias úteis após a vistoria."
+    Q = "Qual o prazo da caução após a vistoria?"
+
+    def _aprova(self, st, sid, textos, substitui=None):
+        r = st.capture({"source_id": sid, "title": "Livro de plantão",
+                        "messages": [{"role": "user", "text": t} for t in textos]})
+        it = [i for i in r["items"] if i["status"] != "aprovado"][-1]
+        vig = [n for n in st.acervo() if n["classe"] != "SUPERADA"]
+        conf = recall.conflitos(it["text"], vig)
+        if substitui == "sugerido":
+            substitui = [c["id"] for c in conf] if recall.sugere_substituicao(it["text"]) else []
+        st.review(r["source_id"], r["version"], it["id"], it["text"], substitui=substitui)
+        return r, it, conf
+
+    def _corpos(self, st, q):
+        ac = st.acervo()
+        return [recall.abrir(h["id"], ac)["corpo"] for h in recall.consultar(q, ac)["hits"]]
+
+    def test_decisao_em_fala_natural_vira_proposta(self):
+        from sinapse.capture import _suggestions
+        for t in ["Ficou combinado que os bordados de vidro vão em caixas rígidas.",
+                  "Combinado, daqui em diante os figurinos de seda só viajam em caixas rígidas.",
+                  "Decidimos usar espuma canelada no estojo de oboé.", self.V1]:
+            its = _suggestions([{"role": "user", "text": t}])
+            self.assertTrue(its and its[0]["kind"] in ("decisao", "regra"), t)
+            self.assertEqual(its[0]["status"], "pendente")    # proposta, nunca aprovação automática
+
+    def test_decisao_em_aberto_ou_hipotese_nao_vira_proposta(self):
+        from sinapse.capture import _suggestions
+        for t in ["Precisamos decidir amanhã se haverá embalagem de zinco.",
+                  "Talvez a gente experimente um feltro azul.",
+                  "Será que a gente deveria guardar as capas em sacos respiráveis?",
+                  "Bom dia, deu tudo certo?"]:
+            self.assertEqual(_suggestions([{"role": "user", "text": t}]), [], t)
+
+    def test_fala_do_assistente_nunca_vira_proposta(self):
+        from sinapse.capture import _suggestions
+        self.assertEqual(_suggestions([{"role": "assistant", "text": "Ficou combinado que vamos descartar tudo."}]), [])
+
+    def test_recaptura_mostra_aprovacao_herdada(self):
+        st = Store()
+        r1 = st.capture({"source_id": "c", "title": "t", "messages": [{"role": "user", "text": "Regra: " + self.V1}]})
+        st.review(r1["source_id"], 1, r1["items"][0]["id"], r1["items"][0]["text"])
+        r2 = st.capture({"source_id": "c", "title": "t", "messages": [
+            {"role": "user", "text": "Regra: " + self.V1}, {"role": "user", "text": "Obrigada, até amanhã!"}]})
+        self.assertEqual(r2["items"][0]["status"], "aprovado")    # o cartão não volta a "pendente"
+        self.assertEqual(r2["items"][0]["herdado_de"], 1)
+
+    def test_substituicao_declarada_tira_a_antiga_da_busca(self):
+        st = Store()
+        self._aprova(st, "v1", [self.V1])
+        self._aprova(st, "v2", [self.V2])
+        _, it, conf = self._aprova(st, "v3", [self.V3], substitui="sugerido")
+        self.assertTrue(conf)                                   # a revisão alertou o conflito
+        corpos = self._corpos(st, self.Q)
+        self.assertEqual(len(corpos), 1)
+        self.assertIn("dois dias", corpos[0])                   # só a vigente responde
+        self.assertTrue(self._corpos(st, "O que fazemos com a costura antes de guardar a peça?"))
+        sup = [n for n in st.acervo() if n["classe"] == "SUPERADA"]
+        self.assertEqual(len(sup), 1)                           # a antiga fica no histórico
+        self.assertIn("quatro dias", sup[0]["corpo"])
+
+    def test_substituicao_persiste_apos_reinicio(self):
+        p = os.path.join(tempfile.mkdtemp(), "estado.json")
+        st = Store(p)
+        self._aprova(st, "v1", [self.V1])
+        self._aprova(st, "v3", [self.V3], substitui="sugerido")
+        st2 = Store(p)
+        self.assertEqual(len([n for n in st2.acervo() if n["classe"] == "SUPERADA"]), 1)
+        self.assertEqual(len(self._corpos(st2, self.Q)), 1)
+
+    def test_conflito_sem_declaracao_alerta_sem_substituir(self):
+        st = Store()
+        self._aprova(st, "v1", [self.V1])
+        r = st.capture({"source_id": "v4", "title": "t", "messages": [{"role": "user", "text": self.V4}]})
+        it = r["items"][0]
+        conf = recall.conflitos(it["text"], st.acervo())
+        self.assertTrue(conf)                                   # avisa: mesmo assunto
+        self.assertFalse(recall.sugere_substituicao(it["text"]))  # mas não presume substituição
+
+    def test_substituicao_na_mesma_conversa(self):
+        st = Store()
+        msgs = [{"role": "user", "text": "Regra: " + self.V1}]
+        r1 = st.capture({"source_id": "cad", "title": "t", "messages": msgs})
+        st.review(r1["source_id"], 1, r1["items"][0]["id"], r1["items"][0]["text"])
+        msgs += [{"role": "user", "text": "Obrigada, até amanhã!"}, {"role": "user", "text": "Regra: " + self.V3}]
+        r3 = st.capture({"source_id": "cad", "title": "t", "messages": msgs})
+        novo = [i for i in r3["items"] if i["status"] != "aprovado"][0]
+        self.assertIn("quatro dias", self._corpos(st, self.Q)[0])   # pendente: vale a anterior
+        conf = recall.conflitos(novo["text"], st.acervo())
+        st.review(r3["source_id"], r3["version"], novo["id"], novo["text"], substitui=[c["id"] for c in conf])
+        corpos = self._corpos(st, self.Q)
+        self.assertEqual(len(corpos), 1)
+        self.assertIn("dois dias", corpos[0])
+
+
+class TestInterfaceHTTP(unittest.TestCase):
+    """O mesmo comportamento pela API HTTP local (como um jurado testa)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import threading
+        import server as srv
+        from http.server import ThreadingHTTPServer
+        srv.STORE = Store()
+        cls.srv = ThreadingHTTPServer(("127.0.0.1", 0), srv.Handler)
+        cls.base = f"http://127.0.0.1:{cls.srv.server_port}"
+        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.shutdown()
+        cls.srv.server_close()
+
+    def _post(self, rota, dados):
+        import json as _j
+        from urllib.request import Request, urlopen
+        req = Request(self.base + rota, data=_j.dumps(dados).encode(),
+                      headers={"Content-Type": "application/json", "X-Sinapse-Lab": "local-demo"})
+        with urlopen(req, timeout=5) as resp:
+            return _j.loads(resp.read())
+
+    def test_busca_sem_corpo_e_nota_sob_demanda(self):
+        res = self._post("/api/recall", {"prompt": "qual a chave do lead, telefone ou nome?"})
+        self.assertTrue(res["hits"])
+        self.assertNotIn("corpo", res["hits"][0])               # a resposta da busca não carrega o corpo
+        nota = self._post("/api/note", {"id": res["hits"][0]["id"]})
+        self.assertIn("telefone", nota["corpo"])
+
+    def test_aprovar_sem_campo_substitui_aplica_a_sugestao(self):
+        q = "Qual curva usar na queima de jarros?"
+        c1 = self._post("/api/capture", {"source_id": "forno-http", "title": "Forno", "messages": [
+            {"role": "user", "text": "Decisão: manter a curva violeta na queima de jarros até o laudo do forno."}]})
+        self._post("/api/approve", {"source_id": c1["source_id"], "version": c1["version"],
+                                    "item_id": c1["items"][0]["id"], "text": c1["items"][0]["text"]})
+        c2 = self._post("/api/capture", {"source_id": "forno-http", "title": "Forno", "messages": [
+            {"role": "user", "text": "Decisão: substituir a curva violeta pela curva cobre na queima de jarros após o laudo do forno."}]})
+        novo = [i for i in c2["items"] if i["status"] != "aprovado"][0]
+        r = self._post("/api/approve", {"source_id": c2["source_id"], "version": c2["version"],
+                                        "item_id": novo["id"], "text": novo["text"]})   # sem "substitui"
+        self.assertTrue(r["substitui"])                          # a declarada substituição foi aplicada
+        hits = self._post("/api/recall", {"prompt": q})["hits"]
+        self.assertEqual(len(hits), 1)                           # só a vigente responde
+        self.assertIn("cobre", self._post("/api/note", {"id": hits[0]["id"]})["corpo"])
+
+    def test_captura_avisa_conflito_com_regra_vigente(self):
+        r = self._post("/api/capture", {"source_id": "http-lead", "title": "t", "messages": [
+            {"role": "user", "text": "Mudou a regra: agora a chave do lead é o e-mail normalizado, "
+                                     "no lugar do número de telefone; dois contatos com o mesmo e-mail são o mesmo lead."}]})
+        it = r["items"][0]
+        self.assertTrue(it["conflitos"])                         # alerta a regra vigente do telefone
+        self.assertTrue(it["sugere_substituir"])
 
 
 def _count_tests():

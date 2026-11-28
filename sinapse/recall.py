@@ -156,6 +156,7 @@ def consultar(prompt, notes, cfg=None):
     'comuns':[...], 'motivo':...}. 'tema'/'conversa' expõem o separador; 'comuns'
     são termos de tema derrubados pela rede de frequência (df)."""
     cfg = {**DEFAULT_CFG, **(cfg or {})}
+    notes = [n for n in notes if n.get("classe") != "SUPERADA"]   # só o que está vigente
     ps = (prompt or "").strip()
     conversa, ts = separar(ps, cfg)
     base = {"conversa": conversa, "tema": ts, "comuns": []}
@@ -183,13 +184,60 @@ def consultar(prompt, notes, cfg=None):
         espec = [t for t in sorted(sobrev_set) if t in n["termos"]]
         if len(espec) >= cfg["min_termos"]:
             score = sum(3 if t in deacc(n.get("titulo", "")) else 1 for t in espec)
-            fortes.append((score, {"classe": n.get("classe", "CONSOLIDADO"),
+            # só METADADOS na resposta: o corpo é buscado à parte (abrir()) quando o
+            # leitor pede para abrir a nota.
+            fortes.append((score, {"id": n.get("id", "?"), "classe": n.get("classe", "CONSOLIDADO"),
                                    "titulo": n.get("titulo", "?"), "data": n.get("data", "?"),
-                                   "fonte": n.get("fonte", "?"), "termos": espec,
-                                   "corpo": n.get("corpo", "")}))
+                                   "fonte": n.get("fonte", "?"), "termos": espec}))
     fortes.sort(key=lambda x: -x[0])
     hits = [h for _, h in fortes[:cfg["teto"]]]
     return {"hits": hits, "motivo": "ok" if hits else "sem-nota-forte", **base}
+
+
+def abrir(note_id, notes):
+    """O leitor pediu para ABRIR uma nota: devolve corpo, fonte e vigência."""
+    for n in notes:
+        if n.get("id") == note_id:
+            return {k: n.get(k) for k in ("id", "titulo", "classe", "estado", "fonte",
+                                           "data", "corpo", "substituida_por") if k in n}
+    return None
+
+
+# Palavras estruturais que não contam para dizer que duas regras tratam do mesmo assunto.
+_GENERICO = {"regra", "decisao", "combinado", "combinamos", "decidimos", "mudou", "agora",
+             "substituindo", "substitui", "substituir", "prazo", "nova"}
+_SUBST = re.compile(r'\b(substitu\w*|mudou|mudamos|agora|em vez de|no lugar de|nao mais|'
+                    r'passa a|passou a|deixa de|deixou de|revoga\w*)\b')
+
+
+def _termos_corpo(texto, cfg):
+    return {t for t in termos(texto, cfg, limit=40) if t not in _GENERICO}
+
+
+def conflitos(texto, notes, cfg=None, min_comum=3, sobreposicao=0.5):
+    """Notas VIGENTES que tratam do mesmo assunto que o candidato `texto` (muitos
+    termos em comum) — possível conflito ou substituição. Serve para a revisão
+    ALERTAR o humano; quem decide se a nova substitui a antiga é ele."""
+    cfg = cfg or DEFAULT_CFG
+    alvo = _termos_corpo(texto, cfg)
+    norm = deacc(texto).strip()
+    achados = []
+    for n in notes:
+        if n.get("classe") == "SUPERADA" or deacc(n.get("corpo", "")).strip() == norm:
+            continue
+        tn = _termos_corpo(n.get("corpo", ""), cfg)
+        comum = alvo & tn
+        if len(comum) >= min_comum and len(comum) / max(1, min(len(alvo), len(tn))) >= sobreposicao:
+            achados.append((len(comum), {"id": n.get("id"), "titulo": n.get("titulo"),
+                                         "corpo": n.get("corpo"), "fonte": n.get("fonte"),
+                                         "termos": sorted(comum)}))
+    achados.sort(key=lambda x: -x[0])
+    return [a for _, a in achados[:3]]
+
+
+def sugere_substituicao(texto):
+    """O próprio texto declara uma mudança ('mudou', 'agora', 'substituindo'…)?"""
+    return bool(_SUBST.search(deacc(texto)))
 
 
 def bloco(resultado):

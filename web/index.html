@@ -42,14 +42,23 @@
     <!-- 2. Captura e revisão -->
     <section class="card">
       <h2><span class="n">2</span> Captura → revisão humana</h2>
-      <p class="sub">Escolha uma conversa fictícia e capture. O sistema marca candidatos de
-        forma determinística. <b>Só Decisão e Regra viram conhecimento</b>, e só com a sua
-        aprovação — ideia e pendência ficam de fora.</p>
+      <p class="sub">Escolha uma conversa fictícia — ou cole a sua — e capture. O sistema marca
+        candidatos por <b>regra fixa</b> (rótulo <i>Decisão:/Regra:</i> ou fala como
+        <i>“ficou combinado que…”</i>, <i>“a regra é…”</i>). <b>Só Decisão e Regra viram
+        conhecimento</b>, e só com a sua aprovação. Se a proposta tratar do mesmo assunto de
+        uma regra vigente, a revisão avisa e você decide se ela <b>substitui</b> a antiga.</p>
       <div class="row">
         <select id="cap-sel"></select>
         <button id="cap-go" class="primary">Capturar</button>
         <div id="cap-sanit" class="counts"></div>
       </div>
+      <details class="livre">
+        <summary>…ou cole uma conversa sua (uma fala por linha)</summary>
+        <input id="liv-tit" type="text" value="Minha conversa"
+               placeholder="título — o mesmo título continua a mesma conversa (nova versão)">
+        <textarea id="liv-txt" rows="4" spellcheck="false" placeholder="Ex.: Ficou combinado que compras acima de R$ 300 precisam da gerente.&#10;Obrigado, até amanhã."></textarea>
+        <div class="row"><button id="liv-go" class="primary">Capturar texto colado</button></div>
+      </details>
       <div id="cap-items" class="items"></div>
     </section>
 

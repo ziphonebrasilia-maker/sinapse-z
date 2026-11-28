@@ -10,7 +10,7 @@
 
 > "Eu converso o dia inteiro com assistentes de IA sobre o meu negócio. Toda decisão
 > boa se perde no fim da conversa. O **Sinapse Z** é um segundo cérebro: ele **guarda**
-> o que importa, **sem vazar** dado de ninguém, e me **lembra** disso na próxima conversa.
+> o que importa, **protegendo** o que é sensível, e me **lembra** disso na próxima conversa.
 > Lema: *penso, guardo, depois existo*. Tudo que vocês vão ver é local e com dado fictício."
 
 ---
@@ -74,7 +74,7 @@ candidato) e **fonte**. Inclui a decisão que acabei de aprovar na frente de voc
 
 ## Fechamento (20s)
 
-> "Resumo: **guardar sem vazar**, **só com a minha aprovação**, e **lembrar sem virar
+> "Resumo: **guardar protegendo o sensível**, **só com a minha aprovação**, e **lembrar sem virar
 > ruído**. É stdlib pura, local, e cada peça tem teste. O mesmo motor roda no meu dia a dia
 > real; aqui está a versão fictícia, aberta, pra vocês rodarem."
 
@@ -99,7 +99,7 @@ candidato) e **fonte**. Inclui a decisão que acabei de aprovar na frente de voc
 
 ## Checklist antes de subir ao palco
 
-- [ ] `python3 -m unittest discover -s tests -v` → 53 OK.
+- [ ] `python3 -m unittest discover -s tests -v` → 81 OK.
 - [ ] `python3 server.py` sobe e abre em `127.0.0.1:8770`.
 - [ ] Testei os 4 passos no navegador.
 - [ ] `python3 demo.py` funciona (plano B).

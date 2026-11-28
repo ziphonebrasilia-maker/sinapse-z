@@ -61,5 +61,16 @@ conversa fictícia ──► capture.Store.capture()
   pendentes, mas a aprovação da v1 **não é revogada** — segue consultável. Dedupe por (fonte,
   texto) mantém uma regra única; uma regra de fato editada e reaprovada aparece como outra
   nota, com sua origem (versão/turno), para o leitor distinguir vigente × proposta.
-- **Fail-closed.** Em qualquer dúvida de privacidade, retém — não vaza. A cobertura de nome
+- **Proposta por regra fixa, em dois formatos.** Linha com rótulo (`Decisão:`, `Regra:`…)
+  ou frase que declara decisão tomada (*ficou combinado que…*, *a regra é…*, *decidimos…*).
+  Hesitação e decisão em aberto (*talvez*, *precisamos decidir*, perguntas) ficam fora. Só
+  turnos do humano. Em qualquer formato é só **proposta**: nada vira conhecimento sem aprovação.
+- **Vigência.** Ao revisar, o servidor compara o candidato com as regras **vigentes**
+  (`recall.conflitos`: termos de assunto em comum) e **alerta** o humano. Se o texto declara
+  mudança (*mudou, agora, substituindo…*), a substituição vem pré-marcada; senão, só o
+  alerta. Aprovar com `substitui=[id]` marca a antiga como **SUPERADA**: sai da busca, fica
+  no cofre como histórico com *substituída por*. Persiste com `--state`.
+- **Busca só com metadados.** `/api/recall` devolve classe, título, data, fonte, termos e
+  `id` — **sem o corpo**. O corpo vem de `/api/note` só quando o leitor abre a nota.
+- **Fail-closed.** Na dúvida que o portão reconhece (resíduo, homógrafo ambíguo), retém em vez de deixar passar. A cobertura de nome
   erra para o lado de reter (over-redaction aceita; ALL-CAPS não é nome).

@@ -61,12 +61,38 @@ _SPEECH = {
     "dizem", "falam", "mandam", "pedem", "enviam", "respondem", "avisam", "ligam",
     "escrevem", "comentam", "perguntam", "reclamam", "confirmam", "assinam",
     "aprovam", "vendem", "atendem", "pagam", "recebem", "autorizam", "solicitam",
+    # ações de trabalho que pedem um agente humano (passado / presente / plural)
+    "revisou", "revisa", "revisam", "revisaram", "conferiu", "confere", "conferem",
+    "conferiram", "separou", "separa", "separaram", "verificou", "verifica", "checou",
+    "avaliou", "avalia", "entregou", "levou", "trouxe", "buscou", "decidiu", "decide",
+    "combinou", "sugeriu", "sugere", "explicou", "informou", "informa", "cancelou",
+    "agendou", "marcou", "preparou", "embalou", "despachou", "registrou", "anotou",
+    "atualizou", "organizou", "montou", "coordena", "coordenou", "supervisiona",
     # pronomes clíticos
     "me", "te", "nos", "lhe"}
-# Construção de NOME antes do token: "se chama X", "o nome é X", "chamada X",
-# "sou (a) X" → X é nome próprio. Catch do caso J04 ("a cliente se chama Dalva").
-_NAMING = {"chama", "chamo", "chamava", "chamam", "chamada", "chamado", "chamados",
-           "chamadas", "nome", "apelido", "sou"}
+# Construção de NOME antes do token: "se chama X", "chamada X", "sou (a) X",
+# "o nome (completo da cliente) é X", "Nome: X" → X é nome próprio.
+_NAMING_DIRECT = {"chama", "chamo", "chamava", "chamam", "chamada", "chamado",
+                  "chamados", "chamadas"}
+_NAMING_NOUN = {"nome", "apelido", "sobrenome"}
+# Partículas que ligam partes de um nome completo ("Maria da Silva").
+_PARTICLES = {"da", "de", "do", "das", "dos"}
+# Palavras que NUNCA são nome, mesmo capitalizadas (início de frase, marcadores,
+# papéis, preposições): não iniciam nem estendem uma cadeia de nome.
+_NOT_NAME = (_ROLES | _PLACE_PREP | _ARTICLE | _PERSON_PREP | {
+    "os", "as", "um", "uma", "nos", "nas", "pra", "por", "se", "mas", "e", "ou",
+    "hoje", "ontem", "amanha", "agora", "depois", "antes", "quando", "onde", "como",
+    "entao", "decisao", "regra", "pendencia", "ideia", "limite", "obrigado",
+    "obrigada", "oi", "ola", "bom", "boa", "sim", "nao", "ja", "combinado"})
+# Verbo de pagamento no PASSADO = episódio financeiro (não política): o valor
+# junto dele é redigido mesmo que haja palavra de limite por perto.
+_PAY = {"paguei", "pagou", "pagaram", "gastei", "gastou", "gastamos", "gastaram",
+        "custou", "custaram", "recebi", "recebeu", "recebemos", "comprei", "comprou",
+        "compramos", "transferi", "transferiu", "depositei", "depositou", "cobrou",
+        "cobrei", "cobramos", "reembolsei", "reembolsou", "vendi", "vendeu",
+        "desembolsei", "desembolsou"}
+# Fronteira de oração para sinais de adjacência.
+_BOUND = re.compile(r'[.!?:;\n]')
 
 # --------------------------------------------------------------------------- #
 # Camada 1 — INFRA.                                                            #
@@ -83,6 +109,13 @@ _SECRET = re.compile(r'(?i)\b(senha|password|secret|api[_-]?key|token)\s*[:=]\s*
 # Camada 2 — PII estruturada.                                                  #
 # --------------------------------------------------------------------------- #
 _PII = [
+    # endereço: tipo de logradouro + nome + número (+ complemento "sala 9", "apto 12"…)
+    ("ENDERECO", re.compile(
+        r'\b(?:Rua|R\.|Avenida|Av\.?|Travessa|Tv\.|Alameda|Al\.|Pra[cç]a|Rodovia|Rod\.|'
+        r'Estrada|Largo|Beco|Quadra|Qd\.)\s+[^\n,;.]{1,60}?,?\s*(?:n[º°o.]?\s*)?\d{1,5}'
+        r'(?:\s*[,-]\s*(?:sala|apto|apartamento|ap\.?|bloco|bl\.?|casa|lote|loja|andar|'
+        r'conjunto|conj\.?|cj\.?)\s*\w{1,6})*', re.I)),
+    ("CEP", re.compile(r'\b\d{5}-\d{3}\b')),
     ("CPF", re.compile(r'\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b')),
     ("CNPJ", re.compile(r'\b\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}\b')),
     ("PROCESSO", re.compile(r'\b\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}\b')),
@@ -122,102 +155,167 @@ def _cap(w):
     return bool(re.match(r"[A-ZÀ-Ý]", w))
 
 
-def _sentence_initial(text, start):
-    return start == 0 or bool(re.search(r'[.!?:\n]\s*$', text[max(0, start - 3):start]))
-
-
 def _titlecase(w):
     """Primeira maiúscula E ao menos uma minúscula: nome próprio típico
     (Camila, João). Exclui sigla ALL-CAPS (CPF, PIX, IP) e token de 1 letra."""
     return bool(re.match(r"[A-ZÀ-Ý][a-zà-ÿ]", w))
 
 
+def _is_placeholder(text, m):
+    """Token que é o miolo de um marcador já inserido ([PESSOA#1], [VALOR#2]…)."""
+    return m.start() > 0 and text[m.start() - 1] == '[' and m.end() < len(text) and text[m.end()] == '#'
+
+
 def _apposition(text, end):
     """Token seguido de ', [artigo] <papel>' → 'Vitória, a atendente' = pessoa.
-    MAS se o papel é seguido de OUTRO nome Titlecase ('Vitória, a gerente Cássia'),
-    a aposição descreve esse nome — não o token. Sem isso, 'Em Vitória, a gerente
-    Cássia' trataria a CIDADE como pessoa (falso positivo J02)."""
-    ma = re.match(r"\s*,\s*(?:a|o|as|os|um|uma)\s+([A-Za-zÀ-ÿ]+)\s*([A-Za-zÀ-ÿ]*)", text[end:end + 60])
+
+    MAS se, na mesma oração, o papel é seguido de um nome — ou de um marcador já
+    redigido como [PESSOA#2] — a aposição descreve ESSE nome, não o token. Isso
+    mantém a cidade em 'Em Vitória, a gerente (de palco) Cássia' e torna a
+    re-sanitização do texto aprovado idempotente."""
+    seg = text[end:end + 80]
+    ma = re.match(r"\s*,\s*(?:a|o|as|os|um|uma)\s+([A-Za-zÀ-ÿ]+)", seg)
     if not ma or deacc(ma.group(1)) not in _ROLES:
         return False
-    return not _titlecase(ma.group(2))          # papel seguido de nome → aposição é dele, não do token
+    resto = re.split(r'[,.;!?\n]', seg[ma.end():])[0]
+    return not re.search(r'\[|\b[A-ZÀ-Ý][a-zà-ÿ]', resto)
 
 
 def _redact_valor(text, mp, counts):
     """Camada 2b: redige valor avulso; PRESERVA valor em política operacional.
+
+    A dica de limite só vale no trecho ENTRE o valor anterior (ou o início da
+    frase) e este valor, e perde para um verbo de pagamento no passado:
+    'Limite: R$ 920, mas paguei R$ 47' preserva o 920 e redige o 47.
     Devolve (texto, nº redigidos)."""
-    def _sub(m):
-        # a dica de limite só vale DENTRO da mesma frase: em "Limite: R$ 760. Paguei
-        # R$ 83." o "Limite" não pode preservar o pagamento da frase seguinte (C02).
-        seg = re.split(r'[.!?;\n]', m.string[max(0, m.start() - 60):m.start()])[-1]
-        janela = set(re.findall(r"[a-zà-ÿ]+", deacc(seg)))
-        if janela & _THRESH:
-            return m.group(0)                            # constante de regra: preserva
-        key = m.group(0)
-        if key not in mp:
-            counts["VALOR"] = counts.get("VALOR", 0) + 1
-            mp[key] = f"[VALOR#{counts['VALOR']}]"
-        return mp[key]
-    before = counts.get("VALOR", 0)
-    out = _VALOR.sub(_sub, text)
-    return out, counts.get("VALOR", 0) - before
+    out, last, n = [], 0, 0
+    for m in _VALOR.finditer(text):
+        ini = max(last, m.start() - 60)
+        seg = re.split(r'[.!?;\n]', text[ini:m.start()])[-1]
+        palavras = set(re.findall(r"[a-zà-ÿ]+", deacc(seg)))
+        out.append(text[last:m.start()])
+        if (palavras & _THRESH) and not (palavras & _PAY):
+            out.append(m.group(0))                       # constante de regra: preserva
+        else:
+            key = m.group(0)
+            if key not in mp:
+                counts["VALOR"] = counts.get("VALOR", 0) + 1
+                mp[key] = f"[VALOR#{counts['VALOR']}]"
+            out.append(mp[key])
+            n += 1
+        last = m.end()
+    out.append(text[last:])
+    return "".join(out), n
+
+
+def _clause_back(text, toks, i, k):
+    """Até k tokens antes de i na MESMA oração (sem cruzar . ! ? : ; \\n), do mais
+    próximo ao mais distante, como (índice, palavra-sem-acento)."""
+    out, j = [], i - 1
+    while j >= 0 and len(out) < k:
+        if _BOUND.search(text[toks[j].end():toks[j + 1].start()]):
+            break
+        out.append((j, deacc(toks[j].group(0))))
+        j -= 1
+    return out
+
+
+def _extend(text, toks, i):
+    """Estende o nome a partir de i: partes Titlecase seguidas (com partículas
+    'da/de/do…') formam um NOME COMPLETO — o sobrenome não pode ficar exposto."""
+    end_i, j = i, i + 1
+    while j < len(toks):
+        if not re.fullmatch(r'[ \t]+', text[toks[j - 1].end():toks[j].start()]):
+            break
+        wj = toks[j].group(0)
+        if _titlecase(wj) and deacc(wj) not in _NOT_NAME:
+            end_i, j = j, j + 1
+            continue
+        if (deacc(wj) in _PARTICLES and j + 1 < len(toks)
+                and re.fullmatch(r'[ \t]+', text[toks[j].end():toks[j + 1].start()])
+                and _titlecase(toks[j + 1].group(0))):
+            end_i, j = j + 1, j + 2
+            continue
+        break
+    return end_i
+
+
+def _role_near(text, toks, back):
+    """Papel até 3 tokens antes ('gerente Ana', 'gerente de palco Ana'). Entre o papel
+    e o nome só podem vir palavras minúsculas que não sejam lugar nem fala —
+    'o gerente foi para Brasília' não faz de Brasília uma pessoa."""
+    for j, pw in back[:3]:
+        if pw in _ROLES:
+            return True
+        if pw in _PARTICLES:
+            continue                                     # "gerente DE palco" — partícula, não lugar
+        if _cap(toks[j].group(0)) or pw in _PLACE_PREP or pw in _SPEECH:
+            return False
+    return False
 
 
 def _redact_names(text, mp, counts):
     """Redige nome de pessoa por SINAIS. Devolve (texto, nº, holds).
 
-    Sinais FORTES de pessoa: papel antes (atendente X), verbo de fala depois
-    (X pediu), companhia (com X), aposição (X, a atendente). Com sinal forte,
-    um nome Titlecase é redigido MESMO FORA das listas do elenco — a cobertura
-    não depende de dicionário. Siglas ALL-CAPS e tokens sem sinal são preservados
-    (o portão + a revisão humana são o backstop; errar aqui é pro lado de reter).
+    Sinais FORTES de pessoa: papel antes (atendente X, gerente de palco X), verbo
+    de fala/ação depois (X pediu), companhia (com X), aposição (X, a atendente) e
+    construção de nome (se chama X, o nome completo da cliente é X, Nome: X). Com
+    sinal forte, o nome é redigido MESMO FORA das listas do elenco, e por INTEIRO
+    (nome + sobrenome). Siglas ALL-CAPS e tokens sem sinal são preservados — o
+    portão + a revisão humana são o backstop; errar aqui é pro lado de reter.
     holds = homógrafo conhecido em posição só-artigo (ambíguo) → não vaza certeza,
     mas sinaliza para o portão RETER o item."""
     toks = list(_TOKEN.finditer(text))
-    decided, holds = [], []
+    decided, holds, consumed = [], [], set()
     for i, m in enumerate(toks):
+        if i in consumed or _is_placeholder(text, m):
+            continue
         w = m.group(0)
         wl = deacc(re.sub(r"['’]s$", "", w))        # tira possessivo (Ana's) antes de casar
-        # não reprocessar um rótulo [PESSOA#1] já inserido
-        if m.start() > 0 and text[m.start() - 1] == '[' and m.end() < len(text) and text[m.end()] == '#':
-            continue
-        prev = deacc(toks[i - 1].group(0)) if i > 0 else ""
-        nxt = deacc(toks[i + 1].group(0)) if i + 1 < len(toks) else ""
-        # sinais de adjacência NÃO atravessam fronteira de frase (. ! ? : ; \n):
-        # "sócio. Abaixo disso" não pode ler "sócio" como papel de "Abaixo".
-        prev_ok = i > 0 and not re.search(r'[.!?:;\n]', text[toks[i - 1].end():m.start()])
-        next_ok = i + 1 < len(toks) and not re.search(r'[.!?:;\n]', text[m.end():toks[i + 1].start()])
-        role_before = prev_ok and prev in _ROLES
-        speech_after = next_ok and nxt in _SPEECH
-        person_prep = prev_ok and prev in _PERSON_PREP
-        appos = _apposition(text, m.end())
-        # construção de nome ("se chama X" / "o nome é X") — olha 1-2 tokens antes,
-        # sem cruzar fronteira de frase
-        prev2 = deacc(toks[i - 2].group(0)) if i > 1 else ""
-        prev2_ok = i > 1 and not re.search(r'[.!?:;\n]', text[toks[i - 2].end():toks[i - 1].start()])
-        naming = (prev_ok and prev in _NAMING) or (prev_ok and prev2_ok and prev2 in _NAMING)
-        strong = role_before or speech_after or person_prep or appos or naming  # sinal FORTE de pessoa
-        place = prev_ok and prev in _PLACE_PREP          # sinal de lugar (cidade)
-        weak = prev_ok and prev in _ARTICLE              # só artigo -> pessoa possível, ambíguo
+        if wl in _NOT_NAME:
+            continue                                     # papel/preposição/marcador nunca é nome
         is_homo = wl in _HOMO
+        if not _cap(w) and not (wl in _DENY and not is_homo):
+            continue                                     # minúscula só conta se for conhecido
+        end_i = _extend(text, toks, i)                   # nome completo (com sobrenome)
+        last = toks[end_i]
+        back = _clause_back(text, toks, i, 6)
+        prev = back[0][1] if back else ""
+        prev2 = back[1][1] if len(back) > 1 else ""
+        nxt_ok = end_i + 1 < len(toks) and not _BOUND.search(text[last.end():toks[end_i + 1].start()])
+        nxt = deacc(toks[end_i + 1].group(0)) if nxt_ok else ""
+        role_before = _role_near(text, toks, back)
+        speech_after = nxt in _SPEECH
+        person_prep = prev in _PERSON_PREP
+        appos = _apposition(text, last.end())
+        prev_raw = toks[i - 1].group(0) if back else ""
+        naming = (prev in _NAMING_DIRECT
+                  or prev == "sou" or (prev in _ARTICLE and prev2 == "sou")
+                  or (prev_raw in ("é", "É") and any(pw in _NAMING_NOUN for _, pw in back))
+                  or (i > 0 and deacc(toks[i - 1].group(0)) in _NAMING_NOUN
+                      and re.fullmatch(r'\s*:\s*', text[toks[i - 1].end():m.start()]) is not None))
+        strong = role_before or speech_after or person_prep or appos or naming
+        place = prev in _PLACE_PREP                      # sinal de lugar (cidade)
+        weak = prev in _ARTICLE                          # só artigo -> pessoa possível, ambíguo
+        alone = end_i == i
 
+        decide = False
         if wl in _DENY and not is_homo:
-            decided.append((m.start(), m.end(), w))      # conhecido: redige em qualquer caixa
-            continue
-        if not _cap(w):
-            continue                                     # minúscula nunca é nome próprio
-        if wl in _SAFE and not is_homo:
-            decided.append((m.start(), m.end(), w))      # nome seguro (início de frase NÃO anula)
-        elif is_homo:
+            decide = True                                # conhecido: redige em qualquer caixa
+        elif wl in _SAFE and not is_homo:
+            decide = True                                # nome seguro (início de frase NÃO anula)
+        elif is_homo and alone:
             if strong:
-                decided.append((m.start(), m.end(), w))  # pessoa vence lugar (inclui aposição)
+                decide = True                            # pessoa vence lugar (inclui aposição)
             elif place:
                 pass                                     # "em Vitória" -> cidade: preserva
             elif weak:
                 holds.append(w)                          # "a Vitória" -> ambíguo: RETÉM
-            # capitalizado sem sinal -> preserva
         elif _titlecase(w) and strong:
-            decided.append((m.start(), m.end(), w))      # nome FORA da lista, com sinal forte: redige
+            decide = True                                # nome FORA da lista, com sinal forte
+        if decide:
+            decided.append((m.start(), last.end(), text[m.start():last.end()]))
+            consumed.update(range(i + 1, end_i + 1))
     for s, e, orig in sorted(decided, key=lambda x: -x[0]):
         if orig not in mp:
             counts["PESSOA"] += 1
@@ -252,11 +350,20 @@ def scrub(text, mp=None):
 
     info = {infra, pii, nomes, holds, gate_ok, held, mapa}
     `held=True` quando o portão barra (resíduo) ou há homógrafo ambíguo retido:
-    nesse caso o item NÃO deve virar conhecimento sem revisão humana."""
+    nesse caso o item NÃO deve virar conhecimento sem revisão humana.
+
+    `mp` pode ser compartilhado entre as mensagens de UMA conversa: a mesma pessoa
+    mantém o mesmo marcador em todos os turnos e pessoas diferentes recebem
+    marcadores diferentes. A numeração continua a partir dos marcadores já
+    existentes (no mapa e no próprio texto). O mapa nunca é gravado."""
     mp = mp if mp is not None else {}
-    counts = {}
-    infra_n = pii_n = 0
     out = str(text)
+    counts = {}
+    for v in list(mp.values()) + re.findall(r'\[[A-Z]+#\d+\]', out):
+        mm = re.match(r'\[([A-Z]+)#(\d+)\]', v)
+        if mm:
+            counts[mm.group(1)] = max(counts.get(mm.group(1), 0), int(mm.group(2)))
+    infra_n = pii_n = 0
 
     # 1. infra
     for label, rx in _INFRA:
@@ -288,7 +395,7 @@ def scrub(text, mp=None):
     pii_n += valor_n
 
     # 3. nome
-    counts["PESSOA"] = 0
+    counts.setdefault("PESSOA", 0)
     out, nomes_n, holds = _redact_names(out, mp, counts)
 
     # controle: remove caracteres de controle residuais

@@ -14,16 +14,21 @@
 
 > "Eu decido coisas o dia inteiro conversando com IA sobre a minha loja. Semana passada
 > decidi uma regra de compra — e na semana seguinte **esqueci** e quase aprovei sozinho uma
-> compra que precisava do sócio. O **Sinapse Z** guarda essas decisões **sem vazar dado** e
+> compra que precisava do sócio. O **Sinapse Z** guarda essas decisões **protegendo o que é sensível** e
 > **me lembra na hora exata**. Tudo aqui é local e fictício."
 
-## 0:20 – 1:00 · Guardar sem vazar (Passo 1 + 2)
+## 0:20 – 1:00 · Guardar protegendo o sensível (Passo 1 + 2)
 
-1. **Sanitizar** — escolha o exemplo com *"A gerente Marcela… compra acima de R$ 500…"*.
-   > "Repare em duas coisas. **Marcela** é nome de pessoa — some, virou `[PESSOA]`. Mas o
-   > **R$ 500** **fica**: é o limite da regra, não um pagamento. Se eu apagasse o valor, a
-   > memória não serviria pra nada. Isso é decidir por **contexto**, não apagar tudo."
-2. **Capturar** a conversa *"política de aprovação de compras"* e **Aprovar** a Decisão.
+1. **Sanitizar** — no campo de texto do Passo 1, apague o exemplo, cole
+   *"A gerente Marcela pediu: compra acima de R$ 500 precisa do sócio. Ontem paguei R$ 47 do frete."*
+   e clique **Sanitizar**.
+   > "Repare em três coisas. **Marcela** é nome de pessoa — virou `[PESSOA]`. O **R$ 47**
+   > que eu paguei é um gasto particular — virou `[VALOR]`. Mas o **R$ 500** **fica**: é o
+   > limite da regra. Se eu apagasse esse valor, a memória não serviria pra nada. É decidir
+   > por **contexto**. E é heurística: o que ela não reconhecer, eu ainda vejo na revisão."
+2. No Passo 3, digite `vou aprovar uma compra de R$ 800, pode?` → **🤫 silêncio**.
+   > "Antes de eu aprovar, o sistema não sabe nada disso."
+3. No Passo 2, **Capturar** a conversa *"política de aprovação de compras"* e **Aprovar** a Decisão.
    > "O sistema marcou a decisão por **regra fixa** — não é IA escolhendo. **Eu** aprovo.
    > Só agora virou memória."
 
@@ -43,7 +48,7 @@ Abra o campo do **Recall** e digite, como numa conversa nova:
 
 ## 2:20 – 3:00 · Fechamento honesto
 
-> "Resumo: **guardei** a decisão sem vazar nome, **só com a minha aprovação**, e ela
+> "Resumo: **guardei** a decisão protegendo nome e pagamento, **só com a minha aprovação**, e ela
 > **voltou sozinha** na hora de errar — e eu **abri a nota e a fonte** ali mesmo. É Python
 > stdlib, **100% local**, **sem modelo de linguagem no laço**: esta demo mostra a **memória**
 > e a **recuperação**; no meu dia a dia um assistente recebe esse contexto, mas aqui nada

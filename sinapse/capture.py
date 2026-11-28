@@ -42,21 +42,87 @@ def _now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+# Decisão/regra dita em LINGUAGEM NATURAL (sem o rótulo "Decisão:"). Vira só uma
+# PROPOSTA pendente — nunca conhecimento sem aprovação humana. Regras primeiro.
+_NATURAL = [
+    (re.compile(r'\b(a regra e|nova regra|mudou a regra|a regra mudou|regra agora)\b'), "regra"),
+    (re.compile(r'\b(decidimos|decidi|decidiram|ficou decidido|fica decidido|esta decidido|'
+                r'ficou combinado|fica combinado|combinamos|ta combinado|'
+                r'daqui em diante|de agora em diante|a partir de agora|a partir de hoje)\b'
+                r'|^combinado\b'), "decisao"),
+]
+# Hesitação ou decisão em aberto: não é decisão tomada.
+_OPEN = re.compile(r'\b(talvez|sera que|precisamos decidir|vamos decidir|ainda nao|'
+                   r'nao decidimos|nao ficou|a decidir|decidir amanha)\b')
+
+
+def _natural_kind(frase):
+    """Tipo da proposta se a frase expressa uma decisão/regra tomada; senão None."""
+    f = _norm(frase).strip()
+    if "?" in f or _OPEN.search(f):
+        return None
+    for rx, kind in _NATURAL:
+        if rx.search(f):
+            return kind
+    return None
+
+
 def _suggestions(messages):
-    """Seleção determinística — só turnos do humano, nunca da IA."""
+    """Seleção determinística — só turnos do humano, nunca da IA.
+
+    1) Linha com rótulo explícito (Decisão:/Regra:/Pendência:/Ideia:).
+    2) Frase em linguagem natural que expressa decisão/regra tomada ("ficou
+       combinado que…", "a regra é…", "decidimos…") — entra como proposta."""
     found = []
     for turn, msg in enumerate(messages, 1):
         if msg["role"] != "user":
             continue
         for line in msg["text"].splitlines():
             m = _MARK.match(line)
-            if not m:
+            if m:
+                found.append({"id": f"item-{len(found) + 1}", "kind": _KIND[_norm(m.group(1))],
+                              "text": m.group(2).strip(), "quote": line.strip(),
+                              "turn": turn, "status": "pendente", "origem": "rotulo"})
                 continue
-            kind = _KIND[_norm(m.group(1))]
-            found.append({"id": f"item-{len(found) + 1}", "kind": kind,
-                          "text": m.group(2).strip(), "quote": line.strip(),
-                          "turn": turn, "status": "pendente"})
+            for frase in re.split(r'(?<=[.!])\s+', line.strip()):
+                kind = _natural_kind(frase) if frase else None
+                if kind:
+                    found.append({"id": f"item-{len(found) + 1}", "kind": kind,
+                                  "text": frase.strip(), "quote": frase.strip(),
+                                  "turn": turn, "status": "pendente", "origem": "fala"})
     return found
+
+
+def _herdar(items, versions):
+    """Uma aprovação não é revogada por continuar a conversa: se o mesmo candidato
+    (tipo + texto) já foi aprovado numa versão anterior, a nova versão já nasce com
+    esse status — o cartão reaberto mostra 'aprovado', não 'pendente'."""
+    aprovados = {}
+    for v in versions:
+        for it in v["items"]:
+            if it.get("status") == "aprovado":
+                aprovados.setdefault((it["kind"], it["text"]), (v["number"], it))
+    for it in items:
+        hit = aprovados.get((it["kind"], it["text"]))
+        if hit:
+            vnum, old = hit
+            it.update(status="aprovado", approved_text=old["approved_text"],
+                      reviewer=old.get("reviewer"), approved_at=old["approved_at"],
+                      herdado_de=vnum)
+    return items
+
+
+def note_id(sid, vnum, item_id):
+    return f"{sid}/v{vnum}/{item_id}"
+
+
+def _data_local(iso):
+    """Data exibida no fuso da máquina (o registro fica em UTC). Evita mostrar
+    'amanhã' para quem aprova à noite no Brasil."""
+    try:
+        return datetime.fromisoformat(iso).astimezone().date().isoformat()
+    except (ValueError, TypeError):
+        return (iso or "")[:10]
 
 
 def _motivo_bloqueio(bloqueios):
@@ -108,19 +174,21 @@ class Store:
             raise ValueError("Informe de 1 a 500 mensagens.")
         messages, sanit = [], {"infra": 0, "pii": 0, "nomes": 0}
         bloqueios = []
+        mapa = {}   # pseudônimos consistentes na conversa inteira; só em memória, nunca gravado
         for idx, msg in enumerate(raw, 1):
             if (not isinstance(msg, dict) or msg.get("role") not in ("user", "assistant")
                     or not isinstance(msg.get("text"), str)):
                 raise ValueError("Cada mensagem exige role user/assistant e text.")
             if len(msg["text"]) > 20000:
                 raise ValueError("Mensagem acima do limite da demonstração.")
-            clean, info = scrub(msg["text"])
+            clean, info = scrub(msg["text"], mapa)
             for k in sanit:
                 sanit[k] += info[k]
             if info["held"]:
                 bloqueios.append(("mensagem", info))
             messages.append({"role": msg["role"], "text": clean})
-        title, tinfo = scrub(str(payload.get("title", "Conversa sem título"))[:180])
+        title, tinfo = scrub(str(payload.get("title", "Conversa sem título"))[:180], mapa)
+        mapa.clear()
         if tinfo["held"]:
             bloqueios.append(("título", tinfo))
         # PORTÃO FAIL-CLOSED: qualquer trecho retido aborta a captura ANTES de tocar o
@@ -139,8 +207,9 @@ class Store:
                 return {"source_id": sid, "version": v["number"], "duplicate": True,
                         "sanit": sanit, "items": v["items"]}
             number = len(source["versions"]) + 1
+            items = _herdar(_suggestions(messages), source["versions"])
             version = {**public, "hash": vhash, "number": number,
-                       "captured_at": _now(), "items": _suggestions(messages)}
+                       "captured_at": _now(), "items": items}
             source["versions"].append(version)
             data["events"].append({"action": "captura", "source_id": sid, "version": number, "at": _now()})
             self._persist(data)
@@ -149,9 +218,17 @@ class Store:
                     "sanit": sanit, "items": version["items"]}
 
     # -- revisão (portão humano) ----------------------------------------- #
-    def review(self, sid, version, item_id, text, actor="Revisor local (sem autenticação)"):
+    def review(self, sid, version, item_id, text, actor="Revisor local (sem autenticação)",
+               substitui=None):
+        """Aprova um candidato. `substitui` = ids de notas que esta aprovação SUBSTITUI
+        (decisão humana explícita): elas saem da busca e ficam no histórico como
+        superadas, com a referência de quem as substituiu."""
         if not isinstance(text, str) or not text.strip() or len(text) > 2000:
             raise ValueError("Informe uma nota entre 1 e 2000 caracteres.")
+        substitui = substitui or []
+        if (not isinstance(substitui, list) or len(substitui) > 10
+                or not all(isinstance(x, str) and 0 < len(x) <= 300 for x in substitui)):
+            raise ValueError("Lista de notas substituídas inválida.")
         approved, ainfo = scrub(text.strip())
         # PORTÃO: texto de aprovação retido não vira conhecimento; estado preservado.
         if ainfo["held"]:
@@ -173,12 +250,21 @@ class Store:
                 raise ValueError("Aprovação preservada. Reabra a versão atual.")
             item.update(status="aprovado", approved_text=approved,
                         reviewer=actor, approved_at=_now())
+            novo = note_id(sid, version, item_id)
             data["events"].append({"action": "aprovacao", "source_id": sid, "version": version,
                                    "item_id": item_id, "at": item["approved_at"],
                                    "approved_hash": _digest(approved)})
+            sup = data.setdefault("superseded", {})
+            for antigo in substitui:
+                if antigo == novo:
+                    continue
+                sup[antigo] = {"by": novo, "at": item["approved_at"]}
+                data["events"].append({"action": "substituicao", "antiga": antigo,
+                                       "nova": novo, "at": item["approved_at"]})
             self._persist(data)
             self.data = data
-            return {"approved": True, "duplicate": False}
+            return {"approved": True, "duplicate": False, "id": novo,
+                    "substitui": [x for x in substitui if x != novo]}
 
     # -- leitura --------------------------------------------------------- #
     def snapshot(self):
@@ -186,13 +272,12 @@ class Store:
             return copy.deepcopy(self.data)
 
     def notes(self):
-        """Conhecimento aprovado como notas para o recall.
+        """Conhecimento aprovado como notas (id estável: fonte/vN/item).
 
-        Varre TODAS as versões, não só a última: continuar a conversa (ex.: uma
-        despedida) cria uma v2 com os itens de novo pendentes, mas a aprovação da v1
-        não é revogada — ela precisa continuar consultável (bug C03). Dedupe por
-        (fonte, texto aprovado) garante que a mesma regra apareça uma única vez; uma
-        regra de fato editada e reaprovada aparece como outra nota, com sua origem."""
+        Varre TODAS as versões: continuar a conversa não revoga uma aprovação
+        anterior. Dedupe por (fonte, texto aprovado) mantém cada regra uma única vez,
+        com a origem da aprovação original. A vigência (substituições) é aplicada
+        em `acervo()`."""
         out, seen = [], set()
         for sid, source in self.snapshot()["sources"].items():
             for version in source["versions"]:
@@ -203,8 +288,26 @@ class Store:
                     if key in seen:
                         continue
                     seen.add(key)
-                    out.append({"id": item["id"], "titulo": version["title"],
+                    out.append({"id": note_id(sid, version["number"], item["id"]),
+                                "titulo": version["title"],
                                 "estado": "consolidado", "classe": "CONSOLIDADO",
                                 "fonte": f"{sid} · v{version['number']} · turno {item['turn']}",
-                                "data": item["approved_at"][:10], "corpo": item["approved_text"]})
+                                "data": _data_local(item["approved_at"]), "corpo": item["approved_text"]})
+        return out
+
+    def superseded(self):
+        """{id_nota_antiga: {"by": id_nota_nova, "at": quando}}."""
+        with self.lock:
+            return copy.deepcopy(self.data.get("superseded", {}))
+
+    def acervo(self, semente=()):
+        """Semente + conhecimento aprovado, com VIGÊNCIA aplicada: nota substituída
+        vira classe SUPERADA (fica no histórico, sai da busca) e aponta a nova."""
+        sup = self.superseded()
+        out = []
+        for n in list(semente) + self.notes():
+            s = sup.get(n["id"])
+            if s:
+                n = {**n, "estado": "superada", "classe": "SUPERADA", "substituida_por": s["by"]}
+            out.append(n)
         return out

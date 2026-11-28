@@ -10,6 +10,7 @@ Uso:  python3 server.py            (abre em http://127.0.0.1:8770)
       python3 server.py --port N
 """
 import argparse
+import copy
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -33,7 +34,29 @@ _CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; connect-src 's
 
 
 def acervo():
-    return vault.carregar(str(VAULT_DIR)) + STORE.notes()
+    """Semente + aprovado, com vigência aplicada (substituídas = SUPERADA)."""
+    return STORE.acervo(vault.carregar(str(VAULT_DIR)))
+
+
+def _sugestao_substituicao(texto):
+    """ids das regras vigentes que o texto declara substituir (ou [])."""
+    if not recall.sugere_substituicao(texto):
+        return []
+    vigentes = [n for n in acervo() if n.get("classe") != "SUPERADA"]
+    return [c["id"] for c in recall.conflitos(texto, vigentes)]
+
+
+def _anotar_revisao(res):
+    """Para cada candidato ainda pendente, avisa se ele trata do mesmo assunto de
+    uma regra já VIGENTE (possível conflito/substituição). Cópia: não toca o estado."""
+    res = copy.deepcopy(res)
+    vigentes = [n for n in acervo() if n.get("classe") != "SUPERADA"]
+    for it in res.get("items", []):
+        if it.get("kind") in ("decisao", "regra") and it.get("status") != "aprovado":
+            c = recall.conflitos(it["text"], vigentes)
+            it["conflitos"] = c
+            it["sugere_substituir"] = bool(c) and recall.sugere_substituicao(it["text"])
+    return res
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -102,15 +125,28 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, {"clean": clean, "info": info})
             elif path == "/api/capture":
                 res = STORE.capture(payload)
-                self._send(200, res)
+                self._send(200, _anotar_revisao(res))
             elif path == "/api/approve":
+                substitui = payload.get("substitui")
+                if substitui is None:
+                    # campo omitido = a mesma sugestão que a tela pré-marca: substitui só
+                    # se o texto APROVADO declara mudança E conflita com regra vigente.
+                    # Lista vazia explícita = não substituir nada.
+                    substitui = _sugestao_substituicao(str(payload.get("text", "")))
                 res = STORE.review(payload.get("source_id"), payload.get("version"),
-                                   payload.get("item_id"), payload.get("text", ""))
+                                   payload.get("item_id"), payload.get("text", ""),
+                                   substitui=substitui)
                 self._send(200, res)
             elif path == "/api/recall":
                 res = recall.consultar(str(payload.get("prompt", "")), acervo())
                 res["bloco"] = recall.bloco(res)
-                self._send(200, res)
+                self._send(200, res)                       # só metadados (sem corpo)
+            elif path == "/api/note":
+                nota = recall.abrir(str(payload.get("id", ""))[:300], acervo())
+                if nota is None:
+                    self._send(404, {"error": "Nota não encontrada."})
+                else:
+                    self._send(200, nota)                  # corpo só quando o leitor abre
             else:
                 self._send(404, {"error": "Rota não encontrada."})
         except (ValueError, TypeError, KeyError, json.JSONDecodeError) as e:

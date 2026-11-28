@@ -14,9 +14,10 @@ linguagem no laço** e **sem nenhum dado pessoal real**.
 ## Rodar
 
 ```bash
-python3 server.py          # abre http://127.0.0.1:8770  (interface web)
+python3 server.py          # abre http://127.0.0.1:8770  (interface web, só memória)
+python3 server.py --state estado.json   # idem, com as aprovações sobrevivendo ao reinício
 python3 demo.py            # roda o arco completo no terminal (sem navegador)
-python3 -m unittest discover -s tests -v    # 53 testes
+python3 -m unittest discover -s tests -v    # 81 testes
 ```
 
 Nada é instalado, nenhum hook é registrado, nenhuma conexão externa é aberta.
@@ -29,18 +30,25 @@ O servidor só escuta em `127.0.0.1` e não grava nada fora desta pasta.
 1. **Sanitização em camadas** — `infra → PII → valor-com-contexto → nome por sinais → portão
    fail-closed`. O diferencial é a **camada de nome**: decide por **sinais**, não por
    dicionário cego — redige nome **mesmo fora do elenco** quando há sinal forte de pessoa
-   (*gerente Mariana*, *Camila aprova*, *Vitória, a atendente*), e trata **homógrafos**
+   (*gerente de palco Mariana*, *Camila aprova*, *a cliente se chama Dalva*), redige o nome
+   **por inteiro** (com sobrenome), e trata **homógrafos**
    (*a Vitória* pessoa redige; *em Vitória* cidade e *uma vitória* palavra ficam). Um
    **valor em R$** de política (*acima de R$ 500*) é **preservado** (constante da regra);
-   pagamento avulso é redigido.
-2. **Captura → revisão humana** — candidatos são marcados de forma determinística; só
-   **Decisão** e **Regra** viram conhecimento, e **só com aprovação humana**.
+   pagamento avulso (*paguei R$ 47*) é redigido. É heurística: o que ela não reconhece
+   passa pela revisão humana (limites em `docs/PRIVACIDADE.md`).
+2. **Captura → revisão humana** — use uma conversa de exemplo ou **cole a sua**. Candidatos
+   são marcados por regra fixa (rótulo *Decisão:/Regra:* ou fala como *ficou combinado
+   que…*); só **Decisão** e **Regra** viram conhecimento, e **só com aprovação humana**.
+   Se o candidato trata do mesmo assunto de uma regra **vigente**, a revisão avisa; aprovar
+   como substituição manda a antiga para o **histórico** (fora da busca). Continuar a
+   conversa não desfaz uma aprovação.
 3. **Recall ativo (memória por mensagem)** — a cada frase o sistema pergunta "há algo no
    cofre sobre isto?". Tema de domínio traz a memória certa (**só metadados**); conversa
    genérica cai em **silêncio**. O separador tema×conversa é uma **stopword list** + uma
-   rede por frequência + piso de 2 termos.
-4. **Cofre de conhecimento** — notas curadas com **estado** (consolidado/candidato) e
-   **fonte**.
+   rede por frequência + piso de 2 termos. A busca é **léxica e por mensagem** (paráfrase
+   com vocabulário novo pode não achar); o corpo da nota só é carregado quando você a abre.
+4. **Cofre de conhecimento** — notas curadas com **estado** (consolidado, candidato ou
+   superada) e **fonte** (conversa, versão, turno).
 
 ---
 

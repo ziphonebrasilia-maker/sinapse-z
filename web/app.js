@@ -62,29 +62,62 @@ function renderItems(res) {
     `<span class="pill">PII <b>${res.sanit.pii}</b></span>` +
     `<span class="pill">nomes <b>${res.sanit.nomes}</b></span>`;
   capItems.innerHTML = "";
+  if (!res.items.length) {
+    capItems.append(el("div", "state no",
+      "nenhum candidato — nada vira conhecimento. Para propor, escreva “Decisão: …”, " +
+      "“Regra: …”, “ficou combinado que …” ou “a regra é …”."));
+  }
   res.items.forEach(it => {
     const aprovavel = it.kind === "decisao" || it.kind === "regra";
     const card = el("div", "item");
+    const origem = it.origem === "fala" ? " · detectada na fala" : "";
     card.innerHTML =
       `<span class="kind ${it.kind}">${it.kind}</span>` +
       `<div class="txt">${esc(it.text)}</div>` +
-      `<div class="quote">turno ${it.turn} · “${esc(it.quote)}”</div>`;
-    if (aprovavel) {
+      `<div class="quote">turno ${it.turn}${origem} · “${esc(it.quote)}”</div>`;
+    if (!aprovavel) {
+      card.append(el("div", "state no", "ideia/pendência não vira conhecimento aprovado"));
+    } else if (it.status === "aprovado") {
+      // status REAL vindo do servidor (inclusive ao recapturar/continuar a conversa)
+      card.classList.add("approved");
+      const box = el("div", "appbox");
+      const inp = el("input"); inp.type = "text"; inp.value = it.approved_text; inp.disabled = true;
+      box.append(inp);
+      const herd = it.herdado_de ? ` (aprovação mantida da v${it.herdado_de})` : "";
+      card.append(box, el("div", "state", `✓ já aprovado${esc(herd)} — nada a fazer`));
+    } else {
       const box = el("div", "appbox");
       const inp = el("input"); inp.type = "text"; inp.value = it.text;
       const btn = el("button", "primary", "Aprovar");
-      const st = el("div", "state no", "pendente");
+      const st = el("div", "state no", "pendente — aguarda sua decisão");
+      // alerta de conflito: regra vigente sobre o mesmo assunto
+      const marcas = [];
+      if (it.conflitos && it.conflitos.length) {
+        const warn = el("div", "conflito");
+        warn.append(el("div", "conflito-h", it.sugere_substituir
+          ? "⚠ Este texto declara uma mudança. Ele substitui a regra vigente abaixo?"
+          : "⚠ Já existe regra vigente sobre o mesmo assunto. Revise antes de aprovar:"));
+        it.conflitos.forEach(c => {
+          const lab = el("label", "conflito-op");
+          const cb = el("input"); cb.type = "checkbox"; cb.checked = !!it.sugere_substituir; cb.value = c.id;
+          lab.append(cb, el("span", "", ` substitui → “${esc(c.corpo)}” <span class="meta">(${esc(c.fonte)})</span>`));
+          marcas.push(cb); warn.append(lab);
+        });
+        card.append(warn);
+      }
       btn.addEventListener("click", async () => {
         try {
-          await api("/api/approve", {source_id: res.source_id, version: res.version, item_id: it.id, text: inp.value});
-          card.classList.add("approved"); st.className = "state"; st.textContent = "✓ aprovado — virou conhecimento";
-          btn.disabled = true; inp.disabled = true;
+          const substitui = marcas.filter(x => x.checked).map(x => x.value);
+          const r = await api("/api/approve", {source_id: res.source_id, version: res.version,
+                                               item_id: it.id, text: inp.value, substitui});
+          card.classList.add("approved"); st.className = "state";
+          st.textContent = "✓ aprovado — virou conhecimento" +
+            (r.substitui && r.substitui.length ? ` · ${r.substitui.length} regra(s) antiga(s) foi(ram) para o histórico` : "");
+          btn.disabled = true; inp.disabled = true; marcas.forEach(x => { x.disabled = true; });
           loadVault();
         } catch (e) { st.className = "state no"; st.textContent = e.message; }
       });
       box.append(inp, btn); card.append(box, st);
-    } else {
-      card.append(el("div", "state no", "ideia/pendência não vira conhecimento aprovado"));
     }
     capItems.append(card);
   });
@@ -94,6 +127,18 @@ document.getElementById("cap-go").addEventListener("click", async () => {
   try {
     const conv = FIX[parseInt(capSel.value, 10)];
     const res = await api("/api/capture", conv);
+    renderItems(res);
+  } catch (e) { capItems.innerHTML = `<span class="held">${esc(e.message)}</span>`; }
+});
+// conversa colada pelo próprio usuário: cada linha = uma fala dele; o mesmo título
+// continua a mesma conversa (gera nova versão, preservando aprovações).
+document.getElementById("liv-go").addEventListener("click", async () => {
+  try {
+    const title = (document.getElementById("liv-tit").value || "Minha conversa").trim();
+    const linhas = document.getElementById("liv-txt").value.split("\n").map(s => s.trim()).filter(Boolean);
+    if (!linhas.length) throw new Error("Cole ao menos uma fala.");
+    const res = await api("/api/capture", {source_id: "colada:" + title, title,
+                                           messages: linhas.map(text => ({role: "user", text}))});
     renderItems(res);
   } catch (e) { capItems.innerHTML = `<span class="held">${esc(e.message)}</span>`; }
 });
@@ -119,21 +164,33 @@ function addUser(msg) { rcLog.append(el("div", "msg user", esc(msg))); scrollLog
 function addMem(hits) {
   const lis = hits.map(h => {
     const flag = h.classe === "CANDIDATO" ? ` <span class="flag">⚠ pendente</span>` : "";
-    // "abrir decisão" é o HUMANO lendo a nota — <details> nativo, sem JS, sem LLM.
-    const open = h.corpo
-      ? `<details class="note-open"><summary>abrir decisão · ver fonte</summary>` +
-        `<div class="note-body">${esc(h.corpo)}</div>` +
-        `<div class="note-src">fonte: ${esc(h.fonte || "?")}</div></details>`
-      : "";
+    // A resposta da busca traz SÓ metadados. O corpo é pedido ao servidor apenas
+    // quando o leitor abre a nota (o HUMANO lendo — nenhum LLM recebe isto).
+    const open = `<details class="note-open" data-id="${esc(h.id)}"><summary>abrir decisão · ver fonte</summary>` +
+                 `<div class="note-body">carregando…</div><div class="note-src"></div></details>`;
     return `<li>[${h.classe}]${flag} <b>${esc(h.titulo)}</b> <span class="meta">(${esc(h.data)})</span> — ${esc(h.termos.join(", "))}${open}</li>`;
   }).join("");
-  rcLog.append(el("div", "mem", `<div class="memh">🧠 metadados recuperados automaticamente nesta demo (referências do cofre — nenhum LLM recebe isto; clique para abrir a nota e a fonte)</div><ul>${lis}</ul>`));
+  const box = el("div", "mem", `<div class="memh">🧠 metadados recuperados automaticamente nesta demo (referências do cofre — nenhum LLM recebe isto; clique para abrir a nota e a fonte)</div><ul>${lis}</ul>`);
+  box.querySelectorAll("details.note-open").forEach(d => {
+    d.addEventListener("toggle", async () => {
+      if (!d.open || d.dataset.carregado) return;
+      try {
+        const n = await api("/api/note", {id: d.dataset.id});
+        d.querySelector(".note-body").textContent = n.corpo;
+        d.querySelector(".note-src").textContent = `fonte: ${n.fonte} · ${n.data || ""}`;
+        d.dataset.carregado = "1";
+      } catch (e) { d.querySelector(".note-body").textContent = e.message; }
+    });
+  });
+  rcLog.append(box);
   scrollLog();
 }
 function addSil(motivo) {
   const m = {"curto": "mensagem curta", "sem-termos-de-conteudo": "só palavras de conversa",
              "so-termos-genericos": "termos comuns demais", "sem-nota-forte": "nada forte no cofre"}[motivo] || motivo;
-  rcLog.append(el("div", "sil", `🤫 silêncio — ${esc(m)} · nada injetado`));
+  const dica = motivo === "sem-nota-forte" || motivo === "sem-termos-de-conteudo"
+    ? " · a busca lê só esta mensagem: cite o assunto (ex.: “lacre das caixas”)" : "";
+  rcLog.append(el("div", "sil", `🤫 silêncio — ${esc(m)} · nada injetado${esc(dica)}`));
   scrollLog();
 }
 // mostra a DECISÃO do separador: o que virou tema (mantido) × conversa (descartado)
@@ -176,10 +233,13 @@ async function loadVault() {
     const d = await api("/api/vault");
     vaultList.innerHTML = (d.notas || []).map(n => {
       const cand = n.classe === "CANDIDATO";
-      return `<div class="note"><div class="h"><span class="id">${esc(n.id)}</span>` +
-        `<span class="st ${cand ? "cand" : ""}">${esc(n.estado)}</span></div>` +
+      const sup = n.classe === "SUPERADA";
+      const st = sup ? "superada · fora da busca" : n.estado;
+      return `<div class="note${sup ? " superada" : ""}"><div class="h"><span class="id">${esc(n.id)}</span>` +
+        `<span class="st ${cand || sup ? "cand" : ""}">${esc(st)}</span></div>` +
         `<div class="meta">${esc(n.titulo)}</div>` +
         `<div class="body">${esc(n.corpo)}</div>` +
+        (sup ? `<div class="meta">substituída por: ${esc(n.substituida_por)}</div>` : "") +
         `<div class="meta">fonte: ${esc(n.fonte)} · ${esc(n.data)}</div></div>`;
     }).join("");
   } catch (e) { vaultList.innerHTML = `<span class="held">${esc(e.message)}</span>`; }
