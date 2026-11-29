@@ -7,7 +7,7 @@
 >
 > **Grave a demo ONLINE** (o mesmo link do painel) ou a local em modo navegador. Antes de começar,
 > clique **Apagar os dados desta demo** (rodapé). Dados fictícios (TecnoFácil). **Não há modelo de
-> linguagem no laço.** Os tempos abaixo são os do vídeo gravado (2 minutos, com folga para ler a
+> linguagem no laço.** Os tempos abaixo são os do vídeo gravado (1:57, com folga para ler a
 > tela); cada trecho fica em no máximo ~150 palavras por minuto (o mais rápido, 0:17–0:31, mede ~146).
 
 ---
@@ -60,23 +60,26 @@ clique **Atualizar cofre** (Passo 4): a de R$ 500 aparece *superada · fora da b
 Digite `valeu, até amanhã!` → **🤫 silêncio**.
 > "E numa conversa sem assunto de regra, ele fica quieto."
 
-## 1:32 – 2:00 · Fechamento
+## 1:32 – 1:57 · Fechamento
 
-**Texto na tela** (cartão fixo durante a fala, para ler sem pressa): o que o Sinapse faz, para
-quem (equipes que decidem no chat: quem pergunta vê só a regra que vale hoje), os números
-medidos no repositório e os dois limites (outras palavras pode não achar; conversa pessoal com
-as palavras da regra pode trazê-la).
-> "A regra de R$ 500 e a de R$ 1.000 ficam as duas na conversa. O Sinapse mostra só a que vale
-> hoje, com a fonte, e só o que alguém aprovou. Nenhuma conversa passa por inteligência
-> artificial. A busca é por palavras: num teste às cegas, achou a regra certa em 16 de 16
-> perguntas. Com palavras bem diferentes, ainda não acha — esse é o próximo passo."
+**Texto na tela** (cartão fixo durante a fala, para ler sem pressa): nesta compra vale a regra de
+R$ 1.000 e a de R$ 500 fica no histórico; quando a equipe confirma a troca, a anterior sai da
+busca e a nova abre com a fonte; os três resultados do teste às cegas (16/16 perguntas diretas
+com a regra certa em primeiro, 4/20 frases pessoais que acionaram a busca, 0/16 paráfrases com a
+regra certa); busca por palavras, sem modelo de linguagem, e a conversa digitada fica no
+navegador.
+> "A equipe aprovou a troca. Agora, pra mesma compra de R$ 800, aparece a regra de mil, com a
+> fonte. A de R$ 500 fica no histórico. A conversa fica no navegador. No teste às cegas, a regra
+> certa veio primeiro nas dezesseis perguntas com palavras parecidas. Com palavras bem
+> diferentes, ela não apareceu em nenhuma das outras dezesseis."
 
 ---
 
 ## Observações de gravação
 
 - **Vídeo gravado:** captura da página com legenda de cada passo e narração na voz do autor
-  (gravada fala por fala, 1:59 no total). As falas acima são as que foram gravadas.
+  (gravada fala por fala, 1:57 no total; o fechamento foi regravado para dizer só o que a cena
+  demonstra: nesta compra, depois da troca aprovada). As falas acima são as que foram gravadas.
 - **Seja preciso sobre o LLM:** nunca diga que a IA "responde" na demo — ela **para na
   recuperação** (metadados + abrir a nota).
 - **Ritmo:** se a fala apertar, corte palavras, não acelere — o espectador precisa ler o valor, a

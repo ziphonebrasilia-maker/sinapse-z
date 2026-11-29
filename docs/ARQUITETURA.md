@@ -46,7 +46,8 @@ conversa fictícia ──► capture.Store.capture()
   lê os módulos de `sinapse/` e o cofre-demo listados em `web/manifesto.json` e chama
   `Api.chamar_json` direto — **sem servidor**. Cada visitante tem a sua sessão; o estado
   aprovado fica no banco do próprio navegador (IndexedDB, com espelho no `localStorage`;
-  botão para apagar). Nada é enviado.
+  botão para apagar). O que a pessoa digita não sai do navegador; a página só baixa arquivos
+  estáticos e o Python da CDN.
 
 ## Decisões de projeto
 
