@@ -1,9 +1,14 @@
 # Sinapse Z — demo
 
 > **Penso, guardo, depois existo.**
-> Um segundo cérebro pessoal: captura conversas de trabalho, **sanitiza** o que é
-> sensível, deixa um humano **aprovar** o que vira conhecimento, e **devolve** essa
-> memória durante novas conversas, quando a mensagem volta ao assunto de uma regra aprovada.
+> Regras de alçada decididas no chat da equipe viram memória com fonte. Quando a equipe
+> confirma a troca de uma regra, a anterior sai da busca, e quem consulta abre a nova e
+> confere de onde ela veio. Nasceu como um segundo cérebro pessoal; a demo mostra o caso de
+> uma equipe.
+>
+> Como funciona: captura a conversa, **protege** o que é sensível, deixa uma pessoa
+> **aprovar** o que vira conhecimento e **devolve** essa memória quando uma nova mensagem
+> volta ao assunto de uma regra aprovada.
 
 Demonstração para o **Hack Brasil**. Código original, **stdlib pura** (Python 3.9+), roda
 **no seu navegador ou no seu computador** (nada do que você digita vai para servidor),
