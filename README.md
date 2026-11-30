@@ -172,12 +172,17 @@ definitiva. Na lavanderia, uma pergunta fica em silêncio — ela tem duas regra
 máquina*) — e em *roupa abandonada* a regra certa aparece, mas não em 1º. Nenhuma pergunta traz só a regra errada. A proteção é
 medida frase a frase (`scrub`); a busca, pelo mesmo caminho da página, sem cliques.
 
-**Teste com pessoas (pronto, ainda não aplicado).** `avaliacao/piloto/` traz um teste curto para
-quem consulta decisões de trabalho: descobrir quem aprova uma compra, achar a fonte da regra e
+**Teste com pessoas (tentado; nenhuma pessoa concluiu).** `avaliacao/piloto/` traz um teste curto
+para quem consulta decisões de trabalho: descobrir quem aprova uma compra, achar a fonte da regra e
 perceber que ela mudou, comparando o Sinapse com a busca no histórico de um grupo fictício, com
 ordem e conjunto contrabalançados. A página `aplicar.html` cronometra e registra acertos, erros,
-interrupções e pedidos de ajuda, sem nenhum dado pessoal. Enquanto ele não for aplicado, este
-README não afirma economia de tempo.
+interrupções e pedidos de ajuda, sem nenhum dado pessoal. Uma versão autoaplicada desse teste,
+aberta por link, foi apresentada a um funcionário da loja do autor e a amigos dele. Nenhum concluiu
+o protocolo, então não obtivemos comparação de desempenho, e este README não afirma economia de
+tempo nem impacto no balcão. O que aprendemos: a tela pedia ao vendedor para entender como o
+Sinapse guarda uma regra, quando ele só precisava saber se podia decidir sozinho. O próximo teste é
+dentro do chat da equipe, com a pergunta que ele faria (*"o cliente pediu R$ 100 de desconto,
+preciso te chamar?"*).
 
 ---
 
